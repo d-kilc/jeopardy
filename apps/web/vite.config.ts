@@ -12,6 +12,7 @@ export default defineConfig({
     },
   },
   server: {
+    host: true,
     proxy: {
       // The web app talks to the FastAPI backend through this proxy in dev,
       // so the frontend never hardcodes the API host.

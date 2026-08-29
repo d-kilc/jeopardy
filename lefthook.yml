@@ -1,0 +1,16 @@
+# Pre-commit hooks: formatting and lint on staged files only, so CI never
+# fails on mechanical issues. Install: `pnpm setup` (runs lefthook install).
+pre-commit:
+  parallel: true
+  jobs:
+    - name: prettier
+      glob: '*.{ts,tsx,js,json,css,md,yml,yaml}'
+      exclude:
+        - CHANGELOG.md
+        - apps/api/**
+      run: pnpm exec prettier --write {staged_files}
+      stage_fixed: true
+    - name: ruff
+      glob: 'apps/api/**/*.py'
+      run: uv run --project apps/api ruff format {staged_files} && uv run --project apps/api ruff check --fix {staged_files}
+      stage_fixed: true

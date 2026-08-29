@@ -51,6 +51,12 @@ synthesized sound effects with a mute setting.
   ("What is…", "Who are…"), like the show. Today's lenient behavior — framing accepted but
   optional — remains the default.
 
+## 🔜 Mobile web polish _(prioritized alongside Phase 2.5)_
+
+**Goal: the web app is genuinely pleasant on a phone** — ahead of, and independent from, the
+Phase 5 React Native app. Phone-first board layout, dialog/keyboard ergonomics, collapsed
+navigation, and a real-device verification pass. (Epic details in the backlog.)
+
 ## 📋 Phase 3 — AI opponents
 
 **Goal: the trivia-night feeling — you can lose.**

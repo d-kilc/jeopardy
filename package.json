@@ -24,11 +24,13 @@
     "test:web": "pnpm --filter @jeopardy/web test",
     "test:api": "uv run --project apps/api pytest apps/api",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
-    "setup": "pnpm install && uv sync --project apps/api",
+    "setup": "pnpm install && uv sync --project apps/api && lefthook install",
+    "prepare": "lefthook install",
     "data:ingest": "uv run --project apps/api python apps/api/scripts/ingest_data.py"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
+    "lefthook": "^2.1.12",
     "prettier": "^3.5.3"
   }
 }
