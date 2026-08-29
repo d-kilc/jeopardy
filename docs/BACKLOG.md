@@ -3,10 +3,26 @@
 Ordered work queue. **P0** = blocks the current phase, **P1** = current phase, **P2** = next
 phase up, **P3** = someday. Sizes: S (<half day), M (a day or two), L (several days).
 
+## Release milestones
+
+Each milestone maps epics to the release that ships them (release-please cuts the version
+when its release PR is merged). Mark a milestone released with its date and tag.
+
+| Milestone  | Contents                                                                                   | Status                            |
+| ---------- | ------------------------------------------------------------------------------------------ | --------------------------------- |
+| **v0.1.0** | Foundation + single-player MVP core loop                                                   | ✅ released 2026-08-29            |
+| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                             | ✅ released 2026-08-29            |
+| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play | 🔜 release PR open — merge to cut |
+| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track), real-device mobile verification        | 📋 next up                        |
+| **v0.5.0** | Accounts + durable server-side stats/history                                               | 📋 planned                        |
+| **v0.6.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)  | 📋 planned                        |
+| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable              | 📋 planned                        |
+
 **Done discipline:** when an item ships, move it into its epic's "✅ Shipped" note (with
 enough detail that the epic reads as a record, not a mystery) and delete its row; update
 [ROADMAP.md](ROADMAP.md) status in the same PR; record surprising decisions as ADRs in
-`docs/adr/`. An epic completed in full gets "— ✅ complete" in its heading.
+`docs/adr/`. An epic completed in full gets "— ✅ complete" in its heading. When a release
+is cut, update its milestone row above with the date.
 
 ## Epic: Core gameplay (Phase 1) — ✅ complete
 

@@ -5,11 +5,12 @@ React Native app on the roadmap. Clue data comes from
 [jwolle1/jeopardy_clue_dataset](https://github.com/jwolle1/jeopardy_clue_dataset) (~544k real
 clues from seasons 1–42, cleaned at ingest).
 
-**Playable today** (Phases 0–2 shipped): the full single-player game — real boards with
-fuzzy-judged text answers, Single → Double → Final rounds, Daily Doubles and Final Jeopardy!
-wagering, era filtering, seeded shareable boards, an optional answer timer, sound effects,
-and local stats with Coryat score and category strengths. See
-[docs/ROADMAP.md](docs/ROADMAP.md) for what's next.
+**Playable today** (Phases 0–2.5 shipped): the full single-player game — random boards or
+any of 9,354 real aired episodes (seasons 1–42) with their actual Daily Doubles, fuzzy- and
+number-aware judged text answers, Single → Double → Final rounds with wagering, era
+filtering, seeded shareable boards, an optional answer timer, sound effects, local stats
+with Coryat score and played-episode history, and a phone-friendly transposed board. See
+[docs/ROADMAP.md](docs/ROADMAP.md) for what's next (deployment is up next, then AI).
 
 ## Repo layout
 

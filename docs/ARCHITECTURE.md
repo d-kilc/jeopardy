@@ -48,7 +48,14 @@ telemetry + golden test set).
   round 1 / two in round 2 (never the cheapest row). `era` filters by the 2001-11-26
   value-doubling cutoff; `seed` makes the board and DD placement reproducible (shareable
   games; the RNG is salted per round so one seed drives the whole game).
-- `GET /api/final?seed=abc` — a (seedable) Final Jeopardy! clue
+- `GET /api/board?round=1&date=2003-09-08` — one aired episode's actual board instead
+  (`date` takes precedence over era/seed); Daily Doubles come from the dataset's real
+  placements, categories keep board order.
+- `GET /api/final?seed=abc` / `?date=...` — a seedable random Final, or an episode's actual one
+- `GET /api/seasons` — seasons 1–42 with episode counts and date ranges (derived at ingest:
+  seasons run September–July, August off-air)
+- `GET /api/episodes?season=N` — air dates with clue counts and a `complete` flag (a full
+  game is 61 clues; unrevealed/media clues make many partial)
 - `POST /api/check-answer` — `{clue_id, guess}` → `{correct, score, correct_response}`
 
 Board responses never include `correct_response`. They do include the `daily_double` flag —
@@ -57,7 +64,11 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
 ## Frontend structure (`apps/web/src`)
 
 - **Routing**: React Router declarative mode; `routes/` holds the pages (`Landing`, `Play`,
-  `SettingsPage`, `Stats`, `NotFound`), `components/Layout.tsx` the shared header/nav.
+  `Episodes`, `SettingsPage`, `Stats`, `NotFound`), `components/Layout.tsx` the shared
+  header/nav. `/play` reads `seed` (random games) or `date` (episode games) from the URL.
+- **Board layouts**: `components/Board.tsx` renders the classic grid on desktop and a
+  transposed layout (categories down the left, clues as rows) below the sm breakpoint,
+  switched via a matchMedia hook so only one board exists in the accessibility tree.
 - **Game state**: one pure reducer (`game/reducer.ts`) drives the entire play flow
   (board → wager → clue → rounds → final → summary); components dispatch actions and stay
   presentation-focused. State is client-side until Phase 3's server sessions.

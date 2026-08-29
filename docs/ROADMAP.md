@@ -60,6 +60,12 @@ Original goal statement follows.
 Phase 5 React Native app. Phone-first board layout, dialog/keyboard ergonomics, collapsed
 navigation, and a real-device verification pass. (Epic details in the backlog.)
 
+> **Sequencing note (2026-08-29):** deployment moves ahead of the AI phases. Phase 6's
+> infrastructure track (hosted web + API, no accounts yet) ships next as **v0.4.0**, then
+> accounts + durable stats (**v0.5.0**), and only then the AI phases — real users first,
+> expensive architecture after. Phase numbers below keep their names for continuity; the
+> milestone table in [BACKLOG.md](BACKLOG.md) is the order of execution.
+
 ## 📋 Phase 3 — AI opponents
 
 **Goal: the trivia-night feeling — you can lose.**
