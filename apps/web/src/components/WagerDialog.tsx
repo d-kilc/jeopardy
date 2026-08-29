@@ -45,7 +45,7 @@ export default function WagerDialog({
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle className="text-xl font-black tracking-wide text-gold uppercase text-shadow-board">
+          <DialogTitle className="animate-dd-flourish text-center text-3xl font-black tracking-wide text-gold uppercase text-shadow-board">
             {title}
           </DialogTitle>
           <DialogDescription className="text-base text-foreground">
