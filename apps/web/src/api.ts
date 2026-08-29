@@ -13,6 +13,14 @@ export interface Clue {
   comments: string | null;
   clue_text: string;
   air_date: string | null;
+  daily_double: boolean;
+}
+
+export interface FinalClue {
+  id: number;
+  category: string;
+  comments: string | null;
+  clue_text: string;
 }
 
 export interface CategoryBoard {
@@ -43,6 +51,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => request<Health>('/api/health'),
   board: (round = 1) => request<Board>(`/api/board?round=${round}`),
+  final: () => request<FinalClue>('/api/final'),
   checkAnswer: (clueId: number, guess: string) =>
     request<AnswerCheck>('/api/check-answer', {
       method: 'POST',

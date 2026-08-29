@@ -17,9 +17,10 @@ export default function Board({ board, results, onSelect }: BoardProps) {
       className="mt-4 grid gap-1.5"
       style={{ gridTemplateColumns: `repeat(${board.categories.length}, 1fr)` }}
     >
-      {board.categories.map((category) => (
+      {board.categories.map((category, column) => (
         <div
-          key={category.category}
+          // Two categories can share a name (different air dates), so key by column.
+          key={column}
           className={`${cell} text-xs leading-tight font-extrabold uppercase`}
           title={category.clues[0]?.comments ?? ''}
         >
@@ -27,10 +28,10 @@ export default function Board({ board, results, onSelect }: BoardProps) {
         </div>
       ))}
       {Array.from({ length: rows }, (_, row) =>
-        board.categories.map((category) => {
+        board.categories.map((category, column) => {
           const clue = category.clues[row];
           if (!clue) {
-            return <div key={`${category.category}-${row}`} className={cell} />;
+            return <div key={`${column}-${row}`} className={cell} />;
           }
           const played = results[clue.id] !== undefined;
           return (

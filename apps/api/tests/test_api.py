@@ -12,6 +12,14 @@ CLUES = [
     # (round, value, category, clue_text, correct_response, air_date)
     (1, 200, "PRESIDENTS", "He was the 16th U.S. president", "Abraham Lincoln", "2001-01-01"),
     (1, 400, "PRESIDENTS", "First U.S. president", "George Washington", "2001-01-01"),
+    (
+        3,
+        None,
+        "WORLD RIVERS",
+        "River mentioned most often in the Bible",
+        "the Jordan",
+        "2001-01-01",
+    ),
 ]
 
 
@@ -72,6 +80,28 @@ def test_board(client: TestClient) -> None:
     assert values == sorted(values)
     # correct_response must never leak to the client via the board endpoint
     assert "correct_response" not in board["categories"][0]["clues"][0]
+
+
+def test_board_marks_one_daily_double_off_top_row(client: TestClient) -> None:
+    response = client.get(
+        "/api/board", params={"round": 1, "categories": 1, "clues_per_category": 2}
+    )
+    clues = response.json()["categories"][0]["clues"]
+    flags = [c["daily_double"] for c in clues]
+    assert flags == [False, True]  # never the cheapest clue
+
+
+def test_final_clue(client: TestClient) -> None:
+    response = client.get("/api/final")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["category"] == "WORLD RIVERS"
+    assert "correct_response" not in body
+    # judging works against the final clue too
+    check = client.post(
+        "/api/check-answer", json={"clue_id": body["id"], "guess": "what is the jordan"}
+    )
+    assert check.json()["correct"] is True
 
 
 def test_missing_database_returns_503(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
