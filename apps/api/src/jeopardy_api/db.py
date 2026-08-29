@@ -51,7 +51,10 @@ def clue_count(conn: sqlite3.Connection) -> int:
 
 
 def get_clue(conn: sqlite3.Connection, clue_id: int) -> sqlite3.Row | None:
-    return conn.execute("SELECT * FROM clues WHERE id = ?", (clue_id,)).fetchone()
+    row: sqlite3.Row | None = conn.execute(
+        "SELECT * FROM clues WHERE id = ?", (clue_id,)
+    ).fetchone()
+    return row
 
 
 def random_board_categories(
