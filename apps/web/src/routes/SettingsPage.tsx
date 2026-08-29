@@ -11,7 +11,7 @@ interface Option<K extends keyof Settings> {
   disabled?: string; // "coming soon" note; option is visible but not selectable
 }
 
-function SettingCard<K extends 'gameMode' | 'answerInput'>({
+function SettingCard<K extends 'gameMode' | 'answerInput' | 'era'>({
   title,
   description,
   settingKey,
@@ -91,6 +91,28 @@ export default function SettingsPage() {
             label: 'Voice',
             description: 'Speak your answers, like the show.',
             disabled: 'coming soon',
+          },
+        ]}
+      />
+      <SettingCard
+        title="Clue era"
+        description="Which seasons your boards draw from. Values doubled in late 2001, so mixing eras mixes value scales."
+        settingKey="era"
+        options={[
+          {
+            value: 'modern',
+            label: 'Modern (2001–present)',
+            description: '$200–$1,000 boards, doubled in round 2.',
+          },
+          {
+            value: 'classic',
+            label: 'Classic (1984–2001)',
+            description: 'The original $100–$500 boards.',
+          },
+          {
+            value: 'all',
+            label: 'All years',
+            description: 'Everything — value scales may vary between categories.',
           },
         ]}
       />

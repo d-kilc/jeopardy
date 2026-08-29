@@ -1,4 +1,5 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { api, type Clue } from '@/api';
 import Board from '@/components/Board';
 import ClueModal from '@/components/ClueModal';
@@ -7,6 +8,11 @@ import WagerDialog from '@/components/WagerDialog';
 import { Button } from '@/components/ui/button';
 import { dailyDoubleMaxWager, finalMaxWager, gameReducer, initialState } from '@/game/reducer';
 import { formatMoney } from '@/game/types';
+import { useSettings } from '@/settings';
+
+function newSeed(): string {
+  return Math.random().toString(36).slice(2, 10);
+}
 
 function roundLabel(phase: string, round: number): string {
   if (phase === 'loadingFinal' || phase === 'finalWager' || phase === 'finalClue') {
@@ -17,30 +23,55 @@ function roundLabel(phase: string, round: number): string {
 
 export default function Play() {
   const [state, dispatch] = useReducer(gameReducer, initialState);
+  const { settings } = useSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [copied, setCopied] = useState(false);
+  const seed = searchParams.get('seed');
+
+  // Every game gets a seed in the URL, so any board is shareable by link.
+  useEffect(() => {
+    if (!seed) setSearchParams({ seed: newSeed() }, { replace: true });
+  }, [seed, setSearchParams]);
+
+  function startNewGame() {
+    setSearchParams({ seed: newSeed() }, { replace: true });
+    setCopied(false);
+    dispatch({ type: 'restarted' });
+  }
 
   useEffect(() => {
-    if (state.phase !== 'loading') return;
+    if (state.phase !== 'loading' || !seed) return;
     let cancelled = false;
     api
-      .board(state.round)
+      .board(state.round, { era: settings.era, seed })
       .then((board) => !cancelled && dispatch({ type: 'boardLoaded', board }))
       .catch((e: Error) => !cancelled && dispatch({ type: 'loadFailed', message: e.message }));
     return () => {
       cancelled = true;
     };
-  }, [state.phase, state.round]);
+  }, [state.phase, state.round, seed, settings.era]);
 
   useEffect(() => {
     if (state.phase !== 'loadingFinal') return;
     let cancelled = false;
     api
-      .final()
+      .final(seed ?? undefined)
       .then((final) => !cancelled && dispatch({ type: 'finalLoaded', final }))
       .catch((e: Error) => !cancelled && dispatch({ type: 'loadFailed', message: e.message }));
     return () => {
       cancelled = true;
     };
-  }, [state.phase]);
+  }, [state.phase, seed]);
+
+  async function shareBoard() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard unavailable — the URL bar still has the link.
+    }
+  }
 
   const active =
     state.activeClueId !== null && state.board
@@ -80,9 +111,14 @@ export default function Play() {
                 {formatMoney(state.score)}
               </span>
               {state.phase === 'board' && (
-                <Button variant="outline" onClick={() => dispatch({ type: 'roundEnded' })}>
-                  {state.round === 1 ? 'Next round' : 'Final Jeopardy!'}
-                </Button>
+                <>
+                  <Button variant="outline" onClick={() => void shareBoard()}>
+                    {copied ? 'Copied!' : 'Share board'}
+                  </Button>
+                  <Button variant="outline" onClick={() => dispatch({ type: 'roundEnded' })}>
+                    {state.round === 1 ? 'Next round' : 'Final Jeopardy!'}
+                  </Button>
+                </>
               )}
             </div>
           )}
@@ -97,7 +133,7 @@ export default function Play() {
         <div className="mt-12 space-y-3 text-center text-lg text-destructive">
           <p>Couldn’t load the game: {state.error}</p>
           <p>Is the API running (`pnpm dev`)? Has the data been ingested (`pnpm data:ingest`)?</p>
-          <Button onClick={() => dispatch({ type: 'restarted' })}>Retry</Button>
+          <Button onClick={startNewGame}>Retry</Button>
         </div>
       )}
 
@@ -166,7 +202,7 @@ export default function Play() {
           score={state.score}
           results={state.review}
           skippedFinal={state.skippedFinal}
-          onRestart={() => dispatch({ type: 'restarted' })}
+          onRestart={startNewGame}
         />
       )}
     </div>

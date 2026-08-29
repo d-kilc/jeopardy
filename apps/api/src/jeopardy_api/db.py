@@ -8,8 +8,10 @@ jwolle1/jeopardy_clue_dataset TSV files and lives at ``apps/api/data/clues.db``
 from __future__ import annotations
 
 import os
+import random
 import sqlite3
 from pathlib import Path
+from typing import Literal
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "clues.db"
 
@@ -50,11 +52,26 @@ def clue_count(conn: sqlite3.Connection) -> int:
     return int(row["n"])
 
 
-def random_final_clue(conn: sqlite3.Connection) -> sqlite3.Row | None:
-    row: sqlite3.Row | None = conn.execute(
-        "SELECT * FROM clues WHERE round = 3 ORDER BY RANDOM() LIMIT 1"
-    ).fetchone()
-    return row
+# Clue values doubled on this air date; boards from before it feel "cheap".
+ERA_CUTOFF = "2001-11-26"
+
+Era = Literal["all", "modern", "classic"]
+
+
+def _era_filter(era: Era) -> tuple[str, tuple[str, ...]]:
+    if era == "modern":
+        return " AND air_date >= ?", (ERA_CUTOFF,)
+    if era == "classic":
+        return " AND air_date < ?", (ERA_CUTOFF,)
+    return "", ()
+
+
+def random_final_clue(conn: sqlite3.Connection, rng: random.Random) -> sqlite3.Row | None:
+    ids = conn.execute("SELECT id FROM clues WHERE round = 3 ORDER BY id").fetchall()
+    if not ids:
+        return None
+    chosen = rng.choice(ids)["id"]
+    return get_clue(conn, int(chosen))
 
 
 def get_clue(conn: sqlite3.Connection, clue_id: int) -> sqlite3.Row | None:
@@ -65,23 +82,31 @@ def get_clue(conn: sqlite3.Connection, clue_id: int) -> sqlite3.Row | None:
 
 
 def random_board_categories(
-    conn: sqlite3.Connection, round_: int, n_categories: int, clues_per_category: int
+    conn: sqlite3.Connection,
+    round_: int,
+    n_categories: int,
+    clues_per_category: int,
+    era: Era,
+    rng: random.Random,
 ) -> list[tuple[str, list[sqlite3.Row]]]:
     """Pick random categories that have at least ``clues_per_category`` clues.
 
     Categories are sampled per (category, air_date) pairing so the five clues
-    in a category actually belong together and ramp in difficulty.
+    in a category actually belong together and ramp in difficulty. Sampling
+    runs through ``rng`` so a seeded generator reproduces the same board.
     """
-    groups = conn.execute(
-        """
+    era_sql, era_params = _era_filter(era)
+    candidates = conn.execute(
+        f"""
         SELECT category, air_date FROM clues
-        WHERE round = ? AND value IS NOT NULL
+        WHERE round = ? AND value IS NOT NULL{era_sql}
         GROUP BY category, air_date
         HAVING COUNT(*) >= ?
-        ORDER BY RANDOM() LIMIT ?
+        ORDER BY category, air_date
         """,
-        (round_, clues_per_category, n_categories),
+        (round_, *era_params, clues_per_category),
     ).fetchall()
+    groups = rng.sample(candidates, min(n_categories, len(candidates)))
     board: list[tuple[str, list[sqlite3.Row]]] = []
     for group in groups:
         clues = conn.execute(

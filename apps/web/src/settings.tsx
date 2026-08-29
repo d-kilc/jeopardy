@@ -1,17 +1,22 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
+export type Era = 'modern' | 'classic' | 'all';
+
 export interface Settings {
   version: 1;
   /** 'opponents' becomes selectable when AI opponents ship (Phase 3). */
   gameMode: 'solo' | 'opponents';
   /** 'voice' becomes selectable when voice answering ships (Phase 4). */
   answerInput: 'typing' | 'voice';
+  /** Clue era: values doubled in late 2001, so mixing eras mixes value scales. */
+  era: Era;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   version: 1,
   gameMode: 'solo',
   answerInput: 'typing',
+  era: 'modern',
 };
 
 const STORAGE_KEY = 'jeopardy.settings';
@@ -28,6 +33,7 @@ function load(): Settings {
       version: 1,
       gameMode: candidate.gameMode === 'opponents' ? 'opponents' : 'solo',
       answerInput: candidate.answerInput === 'voice' ? 'voice' : 'typing',
+      era: candidate.era === 'classic' || candidate.era === 'all' ? candidate.era : 'modern',
     };
   } catch {
     return DEFAULT_SETTINGS;

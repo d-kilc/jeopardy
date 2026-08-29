@@ -25,14 +25,32 @@ def _require_db() -> None:
         )
 
 
+def _rng(seed: str | None, salt: str) -> random.Random:
+    """Seeded generator when a seed is given (mixed with a salt so round 1,
+    round 2, and final draw differently), otherwise a fresh random one."""
+    return random.Random(f"{seed}:{salt}") if seed else random.Random()
+
+
 @router.get("/board")
-def get_board(round: int = 1, categories: int = 6, clues_per_category: int = 5) -> Board:
-    """A random board: N categories with their clues, ordered by value."""
+def get_board(
+    round: int = 1,
+    categories: int = 6,
+    clues_per_category: int = 5,
+    era: db.Era = "all",
+    seed: str | None = None,
+) -> Board:
+    """A random board: N categories with their clues, ordered by value.
+
+    ``era`` filters by air date (values doubled in late 2001, so mixed-era
+    boards have mismatched value scales). ``seed`` makes the board (and its
+    Daily Double placement) reproducible — the basis of shareable boards.
+    """
     _require_db()
     if round not in (1, 2):
         raise HTTPException(status_code=422, detail="round must be 1 or 2")
+    rng = _rng(seed, f"round{round}")
     with db.connect() as conn:
-        groups = db.random_board_categories(conn, round, categories, clues_per_category)
+        groups = db.random_board_categories(conn, round, categories, clues_per_category, era, rng)
     board = Board(
         round=round,
         categories=[
@@ -54,11 +72,11 @@ def get_board(round: int = 1, categories: int = 6, clues_per_category: int = 5) 
             for category, rows in groups
         ],
     )
-    _mark_daily_doubles(board)
+    _mark_daily_doubles(board, rng)
     return board
 
 
-def _mark_daily_doubles(board: Board) -> None:
+def _mark_daily_doubles(board: Board, rng: random.Random) -> None:
     """One Daily Double in round 1, two (in distinct categories) in round 2.
 
     Like the show, never in the top (cheapest) row.
@@ -67,16 +85,16 @@ def _mark_daily_doubles(board: Board) -> None:
     if not eligible:
         return
     count = 1 if board.round == 1 else 2
-    for category in random.sample(eligible, min(count, len(eligible))):
-        random.choice(category.clues[1:]).daily_double = True
+    for category in rng.sample(eligible, min(count, len(eligible))):
+        rng.choice(category.clues[1:]).daily_double = True
 
 
 @router.get("/final")
-def get_final_clue() -> FinalClue:
-    """A random Final Jeopardy! clue (round 3)."""
+def get_final_clue(seed: str | None = None) -> FinalClue:
+    """A random Final Jeopardy! clue (round 3); seeded when ``seed`` is given."""
     _require_db()
     with db.connect() as conn:
-        row = db.random_final_clue(conn)
+        row = db.random_final_clue(conn, _rng(seed, "final"))
     if row is None:
         raise HTTPException(status_code=503, detail="No Final Jeopardy! clues in the database.")
     return FinalClue(

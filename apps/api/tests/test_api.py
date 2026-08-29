@@ -10,8 +10,8 @@ from jeopardy_api.main import app
 
 CLUES = [
     # (round, value, category, clue_text, correct_response, air_date)
-    (1, 200, "PRESIDENTS", "He was the 16th U.S. president", "Abraham Lincoln", "2001-01-01"),
-    (1, 400, "PRESIDENTS", "First U.S. president", "George Washington", "2001-01-01"),
+    (1, 200, "PRESIDENTS", "He was the 16th U.S. president", "Abraham Lincoln", "2005-01-01"),
+    (1, 400, "PRESIDENTS", "First U.S. president", "George Washington", "2005-01-01"),
     (
         3,
         None,
@@ -20,6 +20,8 @@ CLUES = [
         "the Jordan",
         "2001-01-01",
     ),
+    (1, 100, "OLD TIMES", "A classic-era clue", "the answer", "1990-01-01"),
+    (1, 200, "OLD TIMES", "Another classic-era clue", "the answer", "1990-01-01"),
 ]
 
 
@@ -70,7 +72,7 @@ def test_check_answer_missing_clue(client: TestClient) -> None:
 
 def test_board(client: TestClient) -> None:
     response = client.get(
-        "/api/board", params={"round": 1, "categories": 1, "clues_per_category": 2}
+        "/api/board", params={"round": 1, "categories": 1, "clues_per_category": 2, "era": "modern"}
     )
     assert response.status_code == 200
     board = response.json()
@@ -84,11 +86,37 @@ def test_board(client: TestClient) -> None:
 
 def test_board_marks_one_daily_double_off_top_row(client: TestClient) -> None:
     response = client.get(
-        "/api/board", params={"round": 1, "categories": 1, "clues_per_category": 2}
+        "/api/board", params={"round": 1, "categories": 1, "clues_per_category": 2, "era": "modern"}
     )
     clues = response.json()["categories"][0]["clues"]
     flags = [c["daily_double"] for c in clues]
     assert flags == [False, True]  # never the cheapest clue
+
+
+def test_era_filter(client: TestClient) -> None:
+    def categories(era: str) -> list[str]:
+        response = client.get(
+            "/api/board",
+            params={"round": 1, "categories": 6, "clues_per_category": 2, "era": era},
+        )
+        return [c["category"] for c in response.json()["categories"]]
+
+    assert set(categories("all")) == {"PRESIDENTS", "OLD TIMES"}
+    assert categories("modern") == ["PRESIDENTS"]
+    assert categories("classic") == ["OLD TIMES"]
+
+
+def test_seeded_board_is_deterministic(client: TestClient) -> None:
+    params = {"round": 1, "categories": 1, "clues_per_category": 2, "seed": "abc"}
+    first = client.get("/api/board", params=params).json()
+    second = client.get("/api/board", params=params).json()
+    assert first == second
+
+
+def test_seeded_final_is_deterministic(client: TestClient) -> None:
+    first = client.get("/api/final", params={"seed": "abc"}).json()
+    second = client.get("/api/final", params={"seed": "abc"}).json()
+    assert first == second
 
 
 def test_final_clue(client: TestClient) -> None:
