@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -8,10 +8,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { playFlourish } from '@/game/sounds';
 import { formatMoney } from '@/game/types';
 
 interface WagerDialogProps {
   title: string;
+  sounds?: boolean;
   category: string;
   score: number;
   min: number;
@@ -21,6 +23,7 @@ interface WagerDialogProps {
 
 export default function WagerDialog({
   title,
+  sounds = false,
   category,
   score,
   min,
@@ -28,6 +31,12 @@ export default function WagerDialog({
   onWager,
 }: WagerDialogProps) {
   const [raw, setRaw] = useState('');
+
+  useEffect(() => {
+    playFlourish(sounds);
+    // Play once on reveal only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const amount = Number(raw);
   const valid = Number.isInteger(amount) && amount >= min && amount <= max;
 

@@ -39,6 +39,7 @@ describe('settings store', () => {
       answerInput: 'typing',
       era: 'modern',
       timerSeconds: 0,
+      sounds: true,
     });
   });
 

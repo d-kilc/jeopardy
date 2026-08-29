@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { playCorrect, playTimesUp, playWrong } from '@/game/sounds';
 import type { ClueResult } from '@/game/types';
 import { formatMoney } from '@/game/types';
 
@@ -24,6 +25,8 @@ interface ClueModalProps {
   result: ClueResult | undefined;
   /** Seconds allowed to answer; 0 or undefined = no timer. */
   timerSeconds?: number;
+  /** Play sound effects on resolution. */
+  sounds?: boolean;
   onResolve: (result: ClueResult) => void;
   onClose: () => void;
 }
@@ -36,6 +39,7 @@ export default function ClueModal({
   passCostsStake,
   result,
   timerSeconds = 0,
+  sounds = false,
   onResolve,
   onClose,
 }: ClueModalProps) {
@@ -44,6 +48,8 @@ export default function ClueModal({
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState(timerSeconds);
   const busyRef = useRef(false);
+  const soundsRef = useRef(sounds);
+  soundsRef.current = sounds;
   const answered = result !== undefined;
 
   const resolve = useCallback(
@@ -56,6 +62,7 @@ export default function ClueModal({
         const check = await api.checkAnswer(clue.id, submitted ?? '');
         const passed = submitted === null;
         const correct = !passed && check.correct;
+        if (!passed) (correct ? playCorrect : playWrong)(sounds);
         onResolve({
           clue,
           category,
@@ -73,7 +80,7 @@ export default function ClueModal({
         setBusy(false);
       }
     },
-    [clue, category, stake, passCostsStake, onResolve],
+    [clue, category, stake, passCostsStake, sounds, onResolve],
   );
 
   // Countdown: running out of time resolves as "no answer".
@@ -85,6 +92,7 @@ export default function ClueModal({
       setRemaining(Math.max(0, Math.ceil(left)));
       if (left <= 0) {
         clearInterval(id);
+        playTimesUp(soundsRef.current);
         void resolve(null);
       }
     }, 200);

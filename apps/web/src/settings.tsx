@@ -12,6 +12,8 @@ export interface Settings {
   era: Era;
   /** Seconds to answer a clue; 0 = no timer. */
   timerSeconds: 0 | 10 | 20 | 30;
+  /** Sound effects (correct/wrong dings, Daily Double flourish). */
+  sounds: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   answerInput: 'typing',
   era: 'modern',
   timerSeconds: 0,
+  sounds: true,
 };
 
 const TIMER_CHOICES = [0, 10, 20, 30] as const;
@@ -42,6 +45,7 @@ function load(): Settings {
       timerSeconds: TIMER_CHOICES.includes(candidate.timerSeconds as 0)
         ? (candidate.timerSeconds as Settings['timerSeconds'])
         : 0,
+      sounds: candidate.sounds !== false,
     };
   } catch {
     return DEFAULT_SETTINGS;

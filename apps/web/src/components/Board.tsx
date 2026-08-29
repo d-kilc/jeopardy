@@ -19,7 +19,7 @@ export default function Board({ board, results, onSelect }: BoardProps) {
   const cell =
     'flex min-h-18 items-center justify-center border-2 border-black bg-board p-1.5 text-center animate-cell-reveal';
   return (
-    <div className="mt-4 overflow-x-auto pb-2" aria-label="Game board">
+    <div className="mt-4 overflow-x-auto pb-2" aria-label="Game board" id="board" tabIndex={-1}>
       <div
         className="grid min-w-[40rem] gap-1.5"
         style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
