@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/d-kilc/jeopardy/compare/v0.1.0...v0.2.0) (2026-08-29)
+
+
+### Features
+
+* app shell — React Router, landing page, settings ([#12](https://github.com/d-kilc/jeopardy/issues/12)) ([79f4c8f](https://github.com/d-kilc/jeopardy/commit/79f4c8ffcc5e58d764d67b0be90c0df8635abac9))
+* clean clue text at ingest ([#9](https://github.com/d-kilc/jeopardy/issues/9)) ([419ee0a](https://github.com/d-kilc/jeopardy/commit/419ee0a782b7effa705041a31283818572a8e83b))
+* configurable answer timer ([#14](https://github.com/d-kilc/jeopardy/issues/14)) ([b940ec2](https://github.com/d-kilc/jeopardy/commit/b940ec22f811ce4bdc97412f466407d7657eefd2))
+* era filter and seeded shareable boards ([#13](https://github.com/d-kilc/jeopardy/issues/13)) ([b013037](https://github.com/d-kilc/jeopardy/commit/b013037dcba1f9fb8d9a64da252735ba175258a4))
+* full game flow — rounds, Daily Doubles, Final Jeopardy ([#10](https://github.com/d-kilc/jeopardy/issues/10)) ([28f468e](https://github.com/d-kilc/jeopardy/commit/28f468ea6a2a51f738cb1edf26edefac71e066e8))
+* game-feel polish — animations, reduced motion, a11y, mobile board ([#16](https://github.com/d-kilc/jeopardy/issues/16)) ([2d82196](https://github.com/d-kilc/jeopardy/commit/2d821966591e00812b50bcaf4a7bbb22d73b7cba))
+* local stats with Coryat score and category strengths ([#15](https://github.com/d-kilc/jeopardy/issues/15)) ([4e17f38](https://github.com/d-kilc/jeopardy/commit/4e17f3822f4eae15f920b38935c68f4af84afa5e))
+* sound effects and accessibility polish — Phase 2 complete ([#17](https://github.com/d-kilc/jeopardy/issues/17)) ([5538619](https://github.com/d-kilc/jeopardy/commit/55386190293a1ead404c43341f99f6c1310d1259))
+
+
+### Bug Fixes
+
+* exclude release-please changelog from prettier check ([#5](https://github.com/d-kilc/jeopardy/issues/5)) ([57bfe1f](https://github.com/d-kilc/jeopardy/commit/57bfe1f014cc7b79f597f66a98cd8cbdf380e77a))
+
 ## 0.1.0 (2026-08-29)
 
 
