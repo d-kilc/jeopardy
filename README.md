@@ -2,17 +2,27 @@
 
 A Jeopardy! game: React web app + FastAPI backend, with AI opponents, voice answering, and a
 React Native app on the roadmap. Clue data comes from
-[jwolle1/jeopardy_clue_dataset](https://github.com/jwolle1/jeopardy_clue_dataset) (~550k real
-clues from seasons 1–42).
+[jwolle1/jeopardy_clue_dataset](https://github.com/jwolle1/jeopardy_clue_dataset) (~544k real
+clues from seasons 1–42, cleaned at ingest).
+
+**Playable today** (Phases 0–2 shipped): the full single-player game — real boards with
+fuzzy-judged text answers, Single → Double → Final rounds, Daily Doubles and Final Jeopardy!
+wagering, era filtering, seeded shareable boards, an optional answer timer, sound effects,
+and local stats with Coryat score and category strengths. See
+[docs/ROADMAP.md](docs/ROADMAP.md) for what's next.
 
 ## Repo layout
 
 ```
 apps/
-  web/    React 19 + TypeScript + Vite (Vitest, ESLint, Prettier)
+  web/    React 19 + TypeScript + Vite + Tailwind/shadcn (Vitest, ESLint, Prettier)
+          src/routes/ (landing, play, settings, stats) · src/game/ (reducer, judging-adjacent
+          logic, stats, sounds) · src/components/ (board, dialogs; ui/ = vendored shadcn)
   api/    FastAPI + Python 3.12, managed by uv (pytest, ruff, mypy --strict)
+          src/jeopardy_api/ (routers, db.py, matching.py, cleaning.py) · scripts/ingest_data.py
   mobile/ (planned) React Native / Expo
-docs/     Product roadmap, backlog, architecture notes
+docs/     Product roadmap, backlog, architecture notes, ADRs, workflow
+CLAUDE.md Development standards (workflow, quality gates, documentation discipline)
 ```
 
 ## Prerequisites
@@ -72,10 +82,12 @@ Notes:
 
 ## Where things are headed
 
-The product plan lives in [docs/ROADMAP.md](docs/ROADMAP.md); the itemized work queue in
-[docs/BACKLOG.md](docs/BACKLOG.md); design decisions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-Development process — feature branches, conventional commits, automated releases — is in
-[docs/WORKFLOW.md](docs/WORKFLOW.md).
+The product plan lives in [docs/ROADMAP.md](docs/ROADMAP.md) (phases 0–2 shipped; next up:
+game modes & history, then AI opponents); the itemized work queue in
+[docs/BACKLOG.md](docs/BACKLOG.md); design decisions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+and [docs/adr/](docs/adr/). Development process — feature branches, conventional commits,
+automated releases — is in [docs/WORKFLOW.md](docs/WORKFLOW.md), and the full set of
+standards and practices (including documentation discipline) in [CLAUDE.md](CLAUDE.md).
 
 ## Data & trademark note
 

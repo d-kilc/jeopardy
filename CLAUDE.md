@@ -1,0 +1,115 @@
+# CLAUDE.md — development standards for this repo
+
+Guidance for AI agents (and humans) working in this repository. These are established
+practices, not suggestions — deviations should be deliberate and discussed.
+
+## What this is
+
+A Jeopardy! game: React web app (`apps/web`) + FastAPI backend (`apps/api`) in a pnpm/uv
+monorepo. ~544k real clues in a local SQLite DB built by an ingest script. Product direction
+lives in `docs/ROADMAP.md`; the work queue in `docs/BACKLOG.md`; architecture and decision
+records in `docs/ARCHITECTURE.md` and `docs/adr/`.
+
+## Commands (run from the repo root)
+
+| Command                                      | Purpose                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm setup`                                 | Install JS + Python deps (pnpm install, uv sync)                                                 |
+| `pnpm dev`                                   | Web (:5173) + API (:8000) dev servers                                                            |
+| `pnpm check`                                 | Everything CI runs: format check, lint, typecheck, test, build — **must be green before any PR** |
+| `pnpm format`                                | Prettier + ruff format (run before committing)                                                   |
+| `pnpm test` / `pnpm typecheck` / `pnpm lint` | Individual gates (each has `:web` / `:api` variants)                                             |
+| `pnpm data:ingest`                           | Build/refresh `apps/api/data/clues.db` (gitignored)                                              |
+
+## Workflow (non-negotiable)
+
+1. **Never commit to `main`.** Branch from main with a conventional prefix:
+   `feat/…`, `fix/…`, `chore/…`, `ci/…`, `docs/…`, `refactor/…`, `test/…`.
+2. **Conventional commits** (`feat:`, `fix:`, …) — they drive release-please's version bumps
+   and changelog. `feat:` → minor, `fix:` → patch, `feat!:`/`BREAKING CHANGE:` → major.
+3. Open a PR (`gh pr create`) with a conventional title; wait for CI; **squash-merge** so
+   main history stays one conventional commit per PR.
+4. **Releases**: release-please maintains a standing release PR; merging it tags the version
+   and publishes the GitHub Release. Never edit `CHANGELOG.md` by hand (it's generated and
+   Prettier-ignored). The release PR gets no CI (bot-created) — that's expected; merge on
+   sight. Full details: `docs/WORKFLOW.md` and the README's Releases section.
+
+## Quality gates
+
+- `pnpm check` green locally before pushing — CI runs exactly the same steps, so "green
+  locally" must mean "green in CI".
+- **Every behavior change ships with tests.** Web: Vitest + Testing Library (query by role/
+  label, not test-ids; integration tests render through the router via `MemoryRouter`).
+  API: pytest via `TestClient` with a tmp SQLite fixture. Pure logic (reducer, matching,
+  stats) gets direct unit tests.
+- Strict typing everywhere: `tsc` strict and `mypy --strict` are CI gates. Don't weaken
+  configs to make an error go away.
+- Formatting is enforced (`prettier --check`, `ruff format --check`) — run `pnpm format`
+  before committing; docs/markdown count.
+- **UI changes get verified live**, not just through jsdom: run `pnpm dev` and check the real
+  browser (the Chrome extension tooling works for this) before opening the PR.
+
+## Documentation discipline (high importance)
+
+Robust, current documentation is an explicit priority for this project.
+
+- **When an item ships, mark it done in the same PR**: move it into its epic's "✅ Shipped"
+  note in `docs/BACKLOG.md` (keep enough detail that the epic reads as a record), delete its
+  row, and update the phase status in `docs/ROADMAP.md`. Fully finished epics get
+  "— ✅ complete" in the heading.
+- New product ideas get roadmapped and backlogged (with priority + size + acceptance
+  criteria) even when they won't be built soon.
+- Surprising or contested technical decisions become ADRs in `docs/adr/` (numbered, dated,
+  with context/decision/consequences).
+- The README's quickstart, scripts table, and repo layout must stay accurate — update them
+  when commands or structure change.
+- This file is part of the discipline: when a standard or practice changes, update CLAUDE.md
+  in the same PR.
+
+## Code conventions
+
+### Frontend (`apps/web`)
+
+- React 19 + TypeScript strict + Vite; React Router in declarative mode (`react-router`
+  imports); routes live in `src/routes/`, shared chrome in `src/components/Layout.tsx`.
+- **shadcn/ui** components are vendored into `src/components/ui/` (generated; exempt from the
+  react-refresh lint rule; regenerate via `pnpm dlx shadcn@latest add <component>` rather
+  than hand-rolling equivalents). Styling is Tailwind v4; the Jeopardy palette is mapped onto
+  the shadcn tokens in `src/index.css` (`--background` = stage blue, `--card`/`--popover` =
+  board blue, `--primary` = gold). Use the tokens, not raw hex, in components.
+- Game state is a **pure reducer** (`src/game/reducer.ts`) — new game mechanics go through
+  reducer actions with unit tests, not component-local state.
+- User preferences go through the **versioned settings store** (`src/settings.tsx`,
+  localStorage `jeopardy.settings`): add a field, a sanitizing fallback in `load()`, a
+  Settings card, and tests. Never scatter one-off localStorage keys — stats live in
+  `src/game/stats.ts` (`jeopardy.stats.v1`) for the same reason.
+- Animations must respect `prefers-reduced-motion` (a global collapse rule exists in
+  `index.css`); sounds are synthesized in `src/game/sounds.ts` and must no-op safely without
+  `AudioContext`.
+
+### Backend (`apps/api`)
+
+- FastAPI + Pydantic schemas (`schemas.py`); Python 3.12 (pinned in `.python-version`).
+- **All SQL lives in `db.py`** — keep it portable (no SQLite-only features beyond `RANDOM()`)
+  so the future Postgres swap stays contained.
+- **Never send `correct_response` to the client** except from the check-answer endpoint after
+  a guess. Judging is server-side only.
+- Answer judging (`matching.py`): normalization + variant expansion + a three-guard max score
+  (ratio / token_sort_ratio / token-subset), threshold 90. Any judging surprise becomes a
+  test case; threshold or rule changes must keep the whole matching test suite green.
+- Ingest changes (`scripts/ingest_data.py`, `cleaning.py`) require re-running
+  `pnpm data:ingest` locally and sanity-checking the printed sample row.
+
+## Gotchas worth knowing
+
+- `pnpm ci` is a reserved pnpm command — ours is `pnpm check`.
+- The board response includes `daily_double` (accepted MVP tradeoff, hidden once server-side
+  sessions exist — see backlog).
+- Era cutoff is `2001-11-26` (clue values doubled); `era=modern` is the client default.
+- Board/final endpoints accept `seed` for deterministic, shareable games — keep new
+  randomness flowing through the seeded RNG or seeds break.
+- Dataset column semantics are inverted from quiz convention: the TSV's `answer` is the clue
+  text, `question` is the correct response; the DB renames them `clue_text` /
+  `correct_response`.
+- "Jeopardy!" is a trademark — this project stays personal and non-commercial; don't add
+  official branding assets.

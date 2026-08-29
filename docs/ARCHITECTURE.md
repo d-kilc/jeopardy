@@ -40,14 +40,38 @@ Judging happens server-side only; the board endpoint never sends `correct_respon
 client. The threshold and rules will be tuned against real gameplay (see backlog: judging
 telemetry + golden test set).
 
-## API surface (MVP)
+## API surface
 
 - `GET /api/health` — liveness + clue count
-- `GET /api/board?round=1` — random board: 6 categories × 5 clues (grouped by category +
-  air date so clue difficulty ramps correctly)
+- `GET /api/board?round=1&era=modern&seed=abc` — random board: 6 categories × 5 clues
+  (grouped by category + air date so difficulty ramps correctly), with one Daily Double in
+  round 1 / two in round 2 (never the cheapest row). `era` filters by the 2001-11-26
+  value-doubling cutoff; `seed` makes the board and DD placement reproducible (shareable
+  games; the RNG is salted per round so one seed drives the whole game).
+- `GET /api/final?seed=abc` — a (seedable) Final Jeopardy! clue
 - `POST /api/check-answer` — `{clue_id, guess}` → `{correct, score, correct_response}`
 
-Game state lives in the client for the MVP (single player, nothing to cheat but yourself).
+Board responses never include `correct_response`. They do include the `daily_double` flag —
+an accepted single-player tradeoff, hidden once server-side sessions exist (Phase 3).
+
+## Frontend structure (`apps/web/src`)
+
+- **Routing**: React Router declarative mode; `routes/` holds the pages (`Landing`, `Play`,
+  `SettingsPage`, `Stats`, `NotFound`), `components/Layout.tsx` the shared header/nav.
+- **Game state**: one pure reducer (`game/reducer.ts`) drives the entire play flow
+  (board → wager → clue → rounds → final → summary); components dispatch actions and stay
+  presentation-focused. State is client-side until Phase 3's server sessions.
+- **Persistence**: two versioned localStorage stores — settings (`settings.tsx`, behind a
+  `SettingsProvider` context) and game history/stats (`game/stats.ts`, Coryat scoring and
+  category tallies). Both sanitize corrupt data to defaults and move server-side with
+  accounts (Phase 6).
+- **Styling**: Tailwind v4 with shadcn/ui (vendored in `components/ui/`); the Jeopardy
+  palette is mapped onto the shadcn design tokens in `index.css`, with reduced-motion
+  handling and the board/wager animations defined there too.
+- **Audio**: `game/sounds.ts` synthesizes effects via Web Audio (no assets); everything
+  no-ops without `AudioContext`.
+
+Game state lives in the client for now (single player, nothing to cheat but yourself).
 When AI opponents/multiplayer arrive, state moves server-side into a game-session model.
 
 ## Deployment trajectory
