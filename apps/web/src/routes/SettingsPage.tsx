@@ -1,0 +1,99 @@
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useSettings, type Settings } from '@/settings';
+
+interface Option<K extends keyof Settings> {
+  value: Settings[K];
+  label: string;
+  description: string;
+  disabled?: string; // "coming soon" note; option is visible but not selectable
+}
+
+function SettingCard<K extends 'gameMode' | 'answerInput'>({
+  title,
+  description,
+  settingKey,
+  options,
+}: {
+  title: string;
+  description: string;
+  settingKey: K;
+  options: Option<K>[];
+}) {
+  const { settings, update } = useSettings();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-gold">{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <RadioGroup
+          value={settings[settingKey]}
+          onValueChange={(value) => update({ [settingKey]: value } as Partial<Settings>)}
+        >
+          {options.map((option) => (
+            <div key={option.value} className="flex items-start gap-3 py-1">
+              <RadioGroupItem
+                value={option.value}
+                id={`${settingKey}-${option.value}`}
+                disabled={option.disabled !== undefined}
+              />
+              <div className="grid gap-0.5">
+                <Label
+                  htmlFor={`${settingKey}-${option.value}`}
+                  className={option.disabled ? 'opacity-60' : ''}
+                >
+                  {option.label}
+                  {option.disabled && (
+                    <Badge variant="secondary" className="ml-2">
+                      {option.disabled}
+                    </Badge>
+                  )}
+                </Label>
+                <p className="text-sm text-muted-foreground">{option.description}</p>
+              </div>
+            </div>
+          ))}
+        </RadioGroup>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <div className="mx-auto mt-4 grid max-w-2xl gap-4">
+      <SettingCard
+        title="Game mode"
+        description="Who you're up against."
+        settingKey="gameMode"
+        options={[
+          { value: 'solo', label: 'Single player', description: 'Just you against the board.' },
+          {
+            value: 'opponents',
+            label: 'Versus AI opponents',
+            description: 'Race AI contestants to the buzzer.',
+            disabled: 'coming soon',
+          },
+        ]}
+      />
+      <SettingCard
+        title="Answer input"
+        description="How you give your answers."
+        settingKey="answerInput"
+        options={[
+          { value: 'typing', label: 'Typing', description: 'Type answers into a text field.' },
+          {
+            value: 'voice',
+            label: 'Voice',
+            description: 'Speak your answers, like the show.',
+            disabled: 'coming soon',
+          },
+        ]}
+      />
+    </div>
+  );
+}

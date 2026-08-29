@@ -22,8 +22,9 @@ export default tseslint.config(
     },
   },
   {
-    // shadcn-generated components export cva variants alongside components.
-    files: ['src/components/ui/**'],
+    // shadcn-generated components export cva variants alongside components;
+    // the settings store exports its hook and defaults alongside the provider.
+    files: ['src/components/ui/**', 'src/settings.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

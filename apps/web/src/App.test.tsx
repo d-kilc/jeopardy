@@ -1,8 +1,20 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import App from './App';
 import type { Clue } from './api';
+import { SettingsProvider } from './settings';
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <SettingsProvider>
+        <App />
+      </SettingsProvider>
+    </MemoryRouter>,
+  );
+}
 
 function makeClue(id: number, round: number, value: number, dailyDouble = false): Clue {
   return {
@@ -62,7 +74,7 @@ describe('App', () => {
 
   it('renders the round 1 board', async () => {
     mockApi([]);
-    render(<App />);
+    renderAt('/play');
     expect(await screen.findByText('PRESIDENTS')).toBeInTheDocument();
     expect(screen.getByText(/round 1/i)).toBeInTheDocument();
   });
@@ -73,7 +85,7 @@ describe('App', () => {
       { correct: false, score: 10, correct_response: 'Newton' },
     ]);
     const user = userEvent.setup();
-    render(<App />);
+    renderAt('/play');
 
     // Round 1: answer the only clue correctly (+$200); board exhausts into round 2.
     await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
@@ -95,7 +107,7 @@ describe('App', () => {
       { correct: true, score: 95, correct_response: 'the Jordan' },
     ]);
     const user = userEvent.setup();
-    render(<App />);
+    renderAt('/play');
 
     await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
     await answerClue(user, 'lincoln');
@@ -121,7 +133,7 @@ describe('App', () => {
       2: round2,
     });
     const user = userEvent.setup();
-    render(<App />);
+    renderAt('/play');
 
     await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
     // Wager dialog appears before the clue text.
@@ -141,7 +153,7 @@ describe('App', () => {
   it('pass scores zero on a normal clue', async () => {
     mockApi([{ correct: false, score: 0, correct_response: 'Abraham Lincoln' }]);
     const user = userEvent.setup();
-    render(<App />);
+    renderAt('/play');
 
     await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
     await user.click(screen.getByRole('button', { name: /pass/i }));
@@ -150,7 +162,7 @@ describe('App', () => {
 
   it('shows an error state when the board fails to load', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('connection refused')));
-    render(<App />);
+    renderAt('/play');
     expect(await screen.findByText(/couldn’t load the game/i)).toBeInTheDocument();
   });
 });
