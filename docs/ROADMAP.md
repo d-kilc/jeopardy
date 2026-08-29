@@ -4,67 +4,74 @@ The destination: a polished Jeopardy! experience you can play solo or against AI
 typing or by voice, on web and mobile, hosted on AWS. We get there in phases — each phase ends
 with something genuinely playable, and nothing in a later phase blocks shipping an earlier one.
 
-## Phase 0 — Foundation ✅ (this bootstrap)
+**Status legend:** ✅ shipped · 🔜 next up · 📋 planned
+
+## ✅ Phase 0 — Foundation _(shipped 2026-08-29)_
 
 Monorepo, tooling (ESLint/Prettier/tsc/Vitest, ruff/mypy/pytest), VS Code integration, GitHub
-Actions CI, data ingestion from the clue dataset, and the answer-judging engine with tests.
+Actions CI, release automation (release-please + conventional commits), data ingestion from
+the clue dataset (~544k clues, cleaned), and the fuzzy answer-judging engine with tests.
 
-## Phase 1 — Single-player MVP (current)
+## ✅ Phase 1 — Single-player MVP _(shipped 2026-08-29, v0.1.0+)_
 
-**Goal: a complete, honest game of Jeopardy! against the board.**
+A complete, honest game of Jeopardy! against the board: 6×5 board from real categories,
+fuzzy-judged text answers, real scoring, Single → Double → Final round flow, Daily Doubles
+with true-daily-double wagering, Final Jeopardy! with the positive-score rule, end-of-game
+review, and clue-text cleanup at ingest.
 
-- Render a 6×5 board from real categories; click a clue, read it, type an answer.
-- Fuzzy judging via the backend (`/api/check-answer`) — no exact-match frustration.
-- Real scoring: correct adds the clue value, incorrect subtracts it, pass costs nothing.
-- Single Jeopardy → Double Jeopardy → Final Jeopardy round flow, with a Final wager.
-- Daily Doubles with wagering (true daily double allowed).
-- End-of-game summary: final score, right/wrong review of every clue attempted.
-- Answer feedback that shows the correct response and your similarity score when wrong.
+## ✅ Phase 1.5 — App shell _(shipped 2026-08-29)_
 
-**Non-goals for MVP:** timers, buzzing, accounts, persistence beyond one session, opponents.
+React Router navigation (`/` landing, `/play`, `/settings`, `/stats`, themed 404), landing
+page, and a versioned persisted settings store (game mode and answer input selectors ready
+for Phases 3–4, era, timer, sounds).
 
-## Phase 2 — Game feel & depth
+## ✅ Phase 2 — Game feel _(shipped 2026-08-29)_
 
-**Goal: something you want to play daily, not just demo.**
+Era filter (modern/classic/all; modern default so value scales match), seeded shareable
+boards (same link = same board, Daily Doubles, and Final), configurable answer timer, local
+stats with Coryat score and category strengths, board/wager animations with
+`prefers-reduced-motion` support, keyboard focus handling, mobile-width board, and
+synthesized sound effects with a mute setting.
 
-- App shell: React Router (`/` landing, `/play`, `/settings`), a landing page with a Play
-  CTA, and a persisted settings store — game mode (solo now, vs. AI when Phase 3 ships) and
-  answer input (typing now, voice when Phase 4 ships). See the backlog's "App shell" epic.
-- Per-clue answer timer (classic 5s pressure, configurable/off by default).
-- Game settings: era filter (clue values doubled in 2001; old boards feel cheap), category
-  count, round selection, seeded games (share a board with a friend).
-- Local stats & history (localStorage first): games played, average score, Coryat score,
-  category strengths/weaknesses.
-- Polish: board reveal animation, Daily Double flourish, sound effects (think music for Final),
-  responsive layout down to phone width.
-- Accessibility pass: full keyboard play, screen-reader-sensible board, reduced-motion mode.
-- Judging quality loop: log borderline judgments, build a golden test set from them, tune the
-  threshold; "be more specific" handling for under-specified answers (e.g. "Roosevelt").
+## 🔜 Phase 2.5 — Game modes & history
 
-## Phase 3 — AI opponents
+**Goal: play any game from four decades of history — and remember what you've played.**
+
+- **Episode play**: choose a specific historical game by season + episode or by air date, and
+  play its actual boards (both rounds + that episode's Final) rather than a random mix.
+  Requires season/episode metadata at ingest (the combined dataset carries air dates; season
+  numbers derive from the per-season source files or air-date ranges).
+- **Random play** (today's mode) remains the default; the landing page grows a mode choice.
+- **Played-game history**: a browsable list of episodes you've played, with your score,
+  Coryat, and right/wrong breakdown for each — so the episode picker can show what's done.
+  History starts in local storage (extending the Phase 2 stats store) and moves server-side
+  with accounts (Phase 6).
+- **Stats reset**: a settings action to wipe local stats/history (confirm-before-delete).
+
+## 📋 Phase 3 — AI opponents
 
 **Goal: the trivia-night feeling — you can lose.**
 
-- Server-side game sessions (state moves out of the client; groundwork for multiplayer too).
+- Server-side game sessions (state moves out of the client; also hides the Daily Double flag
+  and lays groundwork for multiplayer).
 - Opponent engine: LLM-answered clues (Claude API) with a tunable knowledge model — accuracy
   by category/difficulty so opponents feel human, not omniscient.
-- Buzzer simulation: reaction-time distributions; you race opponents to answer.
-- Opponent personas (names, avatars, playing styles: aggressive Daily Double hunter, cautious
-  wagerer) and difficulty tiers.
-- Opponent wagering strategy for Daily Doubles and Final Jeopardy.
-- Cost control: cache/precompute opponent answers per board, batch requests.
+- Buzzer simulation with reaction-time distributions; personas and difficulty tiers;
+  opponent wagering strategy; cost control via per-board caching.
+- The settings "Versus AI opponents" option flips on here.
 
-## Phase 4 — Voice answering
+## 📋 Phase 4 — Voice & audio
 
-**Goal: play it like the show.**
+**Goal: play it like the show — hear it and speak it.**
 
-- Push-to-talk answering: Web Speech API first (zero infra), server-side Whisper as fallback
-  for quality/browser coverage.
-- Voice pipeline feeds the same normalize→judge path as text (it already strips the "what is"
-  framing spoken answers will include).
-- Optional: TTS clue reading for the full host experience.
+- **AI clue read-aloud** _(independently shippable, can land before voice input)_: clues read
+  aloud on reveal — Web Speech synthesis first (zero infra), upgradeable to a cloud TTS voice
+  later. Own mute toggle alongside sound effects; timer (if enabled) starts after the reading
+  finishes, like the show.
+- **Voice answering**: push-to-talk via Web Speech API, server-side Whisper fallback; feeds
+  the same normalize→judge pipeline as typing. The settings "Voice" option flips on here.
 
-## Phase 5 — Mobile (React Native)
+## 📋 Phase 5 — Mobile (React Native)
 
 **Goal: same game in your pocket.**
 
@@ -72,18 +79,30 @@ Actions CI, data ingestion from the clue dataset, and the answer-judging engine 
 - Extract shared TypeScript API client + game types into `packages/shared`.
 - Reuse the server-session model from Phase 3 so web and mobile are thin clients.
 
-## Phase 6 — Cloud (AWS) & accounts
+## 📋 Phase 6 — Cloud & accounts (AWS)
 
-**Goal: a real deployed product.**
+**Goal: a real deployed product with durable identity and data.**
 
-- Deploy: web to S3+CloudFront, API to App Runner/ECS Fargate, SQLite → RDS Postgres,
-  IaC from the start (CDK or Terraform), CD jobs appended to the existing CI workflow.
-- Accounts & sync (Cognito or similar): stats/history across devices, resumable games.
-- Leaderboards, daily challenge board (same board for everyone each day).
-- Observability: structured logs, error tracking (Sentry), uptime checks.
+Fleshed out into four tracks (detailed rows in the backlog):
+
+- **Infrastructure & deploy**: IaC from the start (CDK or Terraform — decide via ADR);
+  web build to S3 + CloudFront; API containerized to App Runner or ECS Fargate; SQLite →
+  RDS Postgres (all SQL already routed through `db.py` to contain the swap); staging and
+  production environments; CD workflow triggered by release tags (extending the existing
+  release-please flow); secrets in SSM/Secrets Manager.
+- **Accounts**: authentication (Cognito hosted UI as the default candidate — revisit via
+  ADR), profile records, settings sync (the versioned local settings store gains a server
+  backend), sign-in from web and mobile.
+- **Durable stats & history**: server-side persistence of game history, per-episode results,
+  and aggregate stats (superseding localStorage); a merge strategy for local → account data
+  on first sign-in; **user-initiated stats reset** (server-side, confirm-before-delete,
+  irreversible); data export.
+- **Product on top**: leaderboards, daily challenge board (same seeded board for everyone
+  each day — the Phase 2 seed infrastructure makes this nearly free), observability (Sentry,
+  structured logs, health alarms), cost guardrails and budget alerts, automated backups.
 
 ## Beyond (unscheduled ideas)
 
 Head-to-head online multiplayer with real buzzing; tournaments; custom/user-authored boards;
-spaced-repetition practice mode from your missed clues; Watson-style confidence display for AI
-opponents; Twitch-style spectator mode.
+spaced-repetition practice mode from your missed clues; confidence display for AI opponents;
+spectator mode.
