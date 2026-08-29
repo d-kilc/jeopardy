@@ -147,6 +147,35 @@ epic: it reuses this epic's TTS pipeline plus the LLM plumbing Phase 3 introduce
 | P3  | L    | Expo app: board, clue, answer flow                  |
 | P3  | S    | Mobile CI job                                       |
 
+## Epic: Social play (Phase 7)
+
+Groups and multiplayer. Blocked on accounts (Phase 6) and server-side game sessions
+(Phase 3) — both are prerequisites, not optional.
+
+| Pri | Size | Item                         | Notes / acceptance criteria                                                                                                                                                     |
+| --- | ---- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P3  | M    | Groups                       | Create/join a group by invite; membership management; a group page. Reuses the invite plumbing from invite-only registration.                                                   |
+| P3  | M    | Group leaderboards           | Rank members over a shared board (the daily challenge or a group-chosen seed/episode). Scoped to group membership; needs server-side stats (Phase 6) as the source of truth.    |
+| P3  | L    | Async multiplayer            | "Same board, everyone plays by tonight" — the cheap first cut of head-to-head: shared seed/episode, per-player results compared when all have played or the window closes.      |
+| P3  | L    | Live multiplayer             | Shared realtime game session: synchronized clue reveal, buzzer race between humans (reuses the AI buzz-timing model), per-player scores and wagers, disconnect/rejoin handling. |
+| P3  | M    | Multiplayer judging fairness | Judging must be server-side and simultaneous-safe (no peeking at another player's result); wagers hidden until reveal.                                                          |
+
+## Epic: Buzzer remote — Kahoot-style (Phase 8, exploratory)
+
+One shared screen hosts the game; each player's phone is their buzzer. A different product
+shape from both the current web app and the Phase 5 RN port — same backend, new clients.
+**Everything here is exploratory**: settle the open questions before committing to build.
+
+| Pri | Size | Item                        | Notes / acceptance criteria                                                                                                                                                                                                                                   |
+| --- | ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P3  | S    | Concept spike + ADR         | Decide: host-screen as a `/host` route in the existing web app vs. separate client; phone client as mobile web (zero install — likely right for a party game) vs. React Native; guest nicknames vs. required accounts. Write it up as an ADR before any code. |
+| P3  | M    | Realtime transport decision | WebSocket on the API vs. a hosted realtime service; must survive phone sleep/reconnect. Prototype buzz round-trip latency on real phones before choosing.                                                                                                     |
+| P3  | M    | Room lifecycle              | Create room → room code → players join → lobby → play → results; host controls (start, skip, end); rejoin after disconnect.                                                                                                                                   |
+| P3  | L    | Buzz ordering & fairness    | Server-authoritative buzz ordering with client-timestamp compensation; a fairness model documented and tested (variable phone latency must not decide winners).                                                                                               |
+| P3  | M    | Host screen UI              | Big-screen layout: board, clue, player scores, buzz indicator, answer reveal — legible across a room, no interaction required on the host device beyond the host's own controls.                                                                              |
+| P3  | M    | Phone buzzer UI             | Join by code, buzzer button, answer entry, your score; deliberately never shows the clue text (the room screen is the shared source of truth).                                                                                                                |
+| P3  | S    | Judging in room mode        | Typed answers judged by the existing engine vs. spoken answers with host adjudication (a "correct/incorrect" host control). Decide in the spike; likely support both.                                                                                         |
+
 ## Epic: Cloud & accounts (Phase 6)
 
 Four tracks; sequencing within the epic is roughly top to bottom.
@@ -162,10 +191,11 @@ Four tracks; sequencing within the epic is roughly top to bottom.
 
 ### Accounts
 
-| Pri | Size | Item                     | Notes / acceptance criteria                                                                                   |
-| --- | ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| P3  | M    | Auth (ADR + impl)        | Cognito hosted UI is the default candidate; decide via ADR. Web + (later) mobile sign-in; API validates JWTs. |
-| P3  | M    | Profiles & settings sync | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.      |
+| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                                          |
+| --- | ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P3  | M    | Auth (ADR + impl)        | Cognito hosted UI is the default candidate; decide via ADR. Web + (later) mobile sign-in; API validates JWTs.                                                                                                                        |
+| P3  | M    | Invite-only registration | Signup requires an invite the owner issues (single-use codes or emailed links, with expiry and a redemption record). Admin view to issue/revoke and see who joined. Open registration is a config flag flipped later, not a rewrite. |
+| P3  | M    | Profiles & settings sync | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.                                                                                                                             |
 
 ### Durable stats & history
 

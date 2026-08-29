@@ -119,7 +119,9 @@ Fleshed out into four tracks (detailed rows in the backlog):
   release-please flow); secrets in SSM/Secrets Manager.
 - **Accounts**: authentication (Cognito hosted UI as the default candidate — revisit via
   ADR), profile records, settings sync (the versioned local settings store gains a server
-  backend), sign-in from web and mobile.
+  backend), sign-in from web and mobile. **Invite-only at launch**: signup is gated behind
+  an invite (code or emailed link) that the owner issues, so the first cohort is people you
+  choose; open registration is a later switch, not a rewrite.
 - **Durable stats & history**: server-side persistence of game history, per-episode results,
   and aggregate stats (superseding localStorage); a merge strategy for local → account data
   on first sign-in; **user-initiated stats reset** (server-side, confirm-before-delete,
@@ -128,8 +130,39 @@ Fleshed out into four tracks (detailed rows in the backlog):
   each day — the Phase 2 seed infrastructure makes this nearly free), observability (Sentry,
   structured logs, health alarms), cost guardrails and budget alerts, automated backups.
 
+## 📋 Phase 7 — Social play
+
+**Goal: play with the people you know.** Depends on accounts (Phase 6) and server-side game
+sessions (Phase 3), so it lands after both.
+
+- **Groups & private leaderboards**: create or join a group with friends by invite; group
+  leaderboards over shared boards — the seeded-board and daily-challenge infrastructure
+  already makes "everyone plays the same game" trivial, so groups mostly add membership and
+  scoping.
+- **Multiplayer games**: real head-to-head play — a shared game session, a buzzer race
+  between humans (reusing the buzz timing model built for AI opponents), synchronized clue
+  reveal, and per-player scoring/wagering. Async ("same board, play by tonight") is the
+  cheaper first cut; live simultaneous play is the full version.
+
+## 📋 Phase 8 — Buzzer remote (Kahoot-style) _(exploratory)_
+
+**Goal: one screen hosts the game in a room; everyone's phone is their buzzer.**
+
+The idea: a game runs on a big shared screen (laptop on a TV, a smart TV browser, a
+projector) showing the board, the clue, and every player's score. Each player joins from
+their phone with a room code — the phone shows a buzzer button and an answer input, not
+the clue. That's a genuinely different product shape from the current single-player web app
+and from Phase 5's port-the-game-to-mobile RN app, which is why it's its own phase.
+
+Open questions to settle before building (see backlog for the itemized list): how rooms are
+created and joined; the realtime transport (WebSocket vs. hosted realtime service) and how
+buzz ordering stays fair under variable phone latency; whether the host screen is just the
+existing web app in a "host mode" route; whether the phone client is a mobile web page
+(zero install, likely the right v1) or the React Native app; how answers are judged (typed
+on the phone vs. spoken and judged by a human host); and how it interacts with accounts —
+guests with a nickname are probably the right call for a party game.
+
 ## Beyond (unscheduled ideas)
 
-Head-to-head online multiplayer with real buzzing; tournaments; custom/user-authored boards;
-spaced-repetition practice mode from your missed clues; confidence display for AI opponents;
-spectator mode.
+Tournaments; custom/user-authored boards; spaced-repetition practice mode from your missed
+clues; confidence display for AI opponents; spectator mode; open (non-invite) registration.
