@@ -10,6 +10,8 @@ export interface Settings {
   answerInput: 'typing' | 'voice';
   /** Clue era: values doubled in late 2001, so mixing eras mixes value scales. */
   era: Era;
+  /** Seconds to answer a clue; 0 = no timer. */
+  timerSeconds: 0 | 10 | 20 | 30;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -17,7 +19,10 @@ export const DEFAULT_SETTINGS: Settings = {
   gameMode: 'solo',
   answerInput: 'typing',
   era: 'modern',
+  timerSeconds: 0,
 };
+
+const TIMER_CHOICES = [0, 10, 20, 30] as const;
 
 const STORAGE_KEY = 'jeopardy.settings';
 
@@ -34,6 +39,9 @@ function load(): Settings {
       gameMode: candidate.gameMode === 'opponents' ? 'opponents' : 'solo',
       answerInput: candidate.answerInput === 'voice' ? 'voice' : 'typing',
       era: candidate.era === 'classic' || candidate.era === 'all' ? candidate.era : 'modern',
+      timerSeconds: TIMER_CHOICES.includes(candidate.timerSeconds as 0)
+        ? (candidate.timerSeconds as Settings['timerSeconds'])
+        : 0,
     };
   } catch {
     return DEFAULT_SETTINGS;

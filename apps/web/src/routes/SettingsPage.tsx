@@ -11,7 +11,7 @@ interface Option<K extends keyof Settings> {
   disabled?: string; // "coming soon" note; option is visible but not selectable
 }
 
-function SettingCard<K extends 'gameMode' | 'answerInput' | 'era'>({
+function SettingCard<K extends 'gameMode' | 'answerInput' | 'era' | 'timerSeconds'>({
   title,
   description,
   settingKey,
@@ -23,6 +23,7 @@ function SettingCard<K extends 'gameMode' | 'answerInput' | 'era'>({
   options: Option<K>[];
 }) {
   const { settings, update } = useSettings();
+  const numeric = typeof settings[settingKey] === 'number';
   return (
     <Card>
       <CardHeader>
@@ -31,13 +32,15 @@ function SettingCard<K extends 'gameMode' | 'answerInput' | 'era'>({
       </CardHeader>
       <CardContent>
         <RadioGroup
-          value={settings[settingKey]}
-          onValueChange={(value) => update({ [settingKey]: value } as Partial<Settings>)}
+          value={String(settings[settingKey])}
+          onValueChange={(value) =>
+            update({ [settingKey]: numeric ? Number(value) : value } as Partial<Settings>)
+          }
         >
           {options.map((option) => (
-            <div key={option.value} className="flex items-start gap-3 py-1">
+            <div key={String(option.value)} className="flex items-start gap-3 py-1">
               <RadioGroupItem
-                value={option.value}
+                value={String(option.value)}
                 id={`${settingKey}-${option.value}`}
                 disabled={option.disabled !== undefined}
               />
@@ -114,6 +117,17 @@ export default function SettingsPage() {
             label: 'All years',
             description: 'Everything — value scales may vary between categories.',
           },
+        ]}
+      />
+      <SettingCard
+        title="Answer timer"
+        description="Time pressure on each clue. Run out and it counts as a pass (or a miss on wagered clues)."
+        settingKey="timerSeconds"
+        options={[
+          { value: 0, label: 'Off', description: 'Take all the time you need.' },
+          { value: 10, label: '10 seconds', description: 'The pressure of the real show.' },
+          { value: 20, label: '20 seconds', description: 'A comfortable middle ground.' },
+          { value: 30, label: '30 seconds', description: 'Relaxed, but honest.' },
         ]}
       />
     </div>
