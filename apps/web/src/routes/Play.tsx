@@ -123,7 +123,7 @@ export default function Play() {
           </span>
           {inGame && (
             <div className="flex items-center gap-4" aria-live="polite">
-              <span className="text-2xl font-bold text-gold text-shadow-board">
+              <span className="text-xl font-bold text-gold text-shadow-board sm:text-2xl">
                 {formatMoney(state.score)}
               </span>
               {state.phase === 'board' && (

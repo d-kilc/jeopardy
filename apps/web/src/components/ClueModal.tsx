@@ -113,7 +113,7 @@ export default function ClueModal({
       }}
     >
       <DialogContent
-        className="sm:max-w-xl"
+        className="top-[8%] max-h-[85dvh] translate-y-0 overflow-y-auto sm:top-1/2 sm:max-w-xl sm:-translate-y-1/2"
         showCloseButton={false}
         onEscapeKeyDown={(event) => {
           if (!answered) event.preventDefault();

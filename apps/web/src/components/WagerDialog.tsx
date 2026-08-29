@@ -48,7 +48,7 @@ export default function WagerDialog({
   return (
     <Dialog open>
       <DialogContent
-        className="sm:max-w-md"
+        className="top-[8%] translate-y-0 sm:top-1/2 sm:max-w-md sm:-translate-y-1/2"
         showCloseButton={false}
         onEscapeKeyDown={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}

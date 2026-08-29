@@ -58,15 +58,14 @@ you've played. See the roadmap's Phase 2.5 for the narrative.
 
 ## Epic: Mobile web polish (prioritized)
 
-The web app on phone-sized screens, ahead of (and independent from) the future React Native
-app. Explicitly prioritized to follow the judging-quality items.
+Shipped: phone-first board (fits 6 columns at 390px with responsive cell/text sizing;
+horizontal scroll only as a fallback), top-anchored clue/wager dialogs so the on-screen
+keyboard doesn't cover the answer input (with max-height + internal scroll), and compact
+header/nav/score at small widths. Verified at 390px via in-browser emulation. Remaining:
 
-| Pri | Size | Item                        | Notes / acceptance criteria                                                                                                                                           |
-| --- | ---- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | M    | Phone-first board           | Board legible and tappable at 375px without horizontal panning being the primary experience: larger touch targets, condensed category headers.                        |
-| P1  | S    | Dialog ergonomics           | Clue/wager dialogs sized for small viewports; on-screen keyboard must not cover the answer input (visualViewport handling); autofocus behavior audited on iOS Safari. |
-| P1  | S    | Layout & nav at small sizes | Header/nav collapse gracefully; summary/stats/settings pages single-column and thumb-friendly.                                                                        |
-| P1  | S    | Real-device verification    | Test pass on actual iOS Safari + Android Chrome (or accurate emulation) — not just narrow desktop windows; fix what it surfaces.                                      |
+| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                       |
+| --- | ---- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | S    | Real-device verification | Test pass on actual iOS Safari + Android Chrome (needs the user's devices or hosted preview) — audit autofocus/keyboard behavior. |
 
 ## Epic: Judging quality (Phases 1–2)
 
