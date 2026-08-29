@@ -56,6 +56,18 @@ you've played. See the roadmap's Phase 2.5 for the narrative.
 | P1  | S    | Reset stats & history       | Settings action wiping local stats/history behind an explicit confirm. (Server-side reset ships with accounts, Phase 6.)                                                                                                                            |
 | P2  | S    | Replay an episode           | Playing an already-played episode is allowed but labeled (replays flagged in history so aggregate stats can exclude them).                                                                                                                          |
 
+## Epic: Mobile web polish (prioritized)
+
+The web app on phone-sized screens, ahead of (and independent from) the future React Native
+app. Explicitly prioritized to follow the judging-quality items.
+
+| Pri | Size | Item                        | Notes / acceptance criteria                                                                                                                                           |
+| --- | ---- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | M    | Phone-first board           | Board legible and tappable at 375px without horizontal panning being the primary experience: larger touch targets, condensed category headers.                        |
+| P1  | S    | Dialog ergonomics           | Clue/wager dialogs sized for small viewports; on-screen keyboard must not cover the answer input (visualViewport handling); autofocus behavior audited on iOS Safari. |
+| P1  | S    | Layout & nav at small sizes | Header/nav collapse gracefully; summary/stats/settings pages single-column and thumb-friendly.                                                                        |
+| P1  | S    | Real-device verification    | Test pass on actual iOS Safari + Android Chrome (or accurate emulation) — not just narrow desktop windows; fix what it surfaces.                                      |
+
 ## Epic: Judging quality (Phases 1–2)
 
 | Pri | Size | Item                                | Notes                                                                                                                                                                                                                                                                                                                |
@@ -69,15 +81,17 @@ you've played. See the roadmap's Phase 2.5 for the narrative.
 
 ## Epic: Developer experience & CI
 
-| Pri | Size | Item                                | Notes                                                                                                          |
-| --- | ---- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| P1  | S    | Pre-commit hook                     | husky or lefthook running prettier/ruff-format + eslint/ruff on staged files, so CI never fails on formatting. |
-| P1  | S    | Dependabot/Renovate                 | Weekly grouped dependency PRs for npm, pip (uv), and GitHub Actions ecosystems.                                |
-| P2  | S    | Coverage reporting                  | `vitest --coverage` + `pytest --cov` in CI with a visible summary; no hard gate yet.                           |
-| P2  | M    | E2E smoke test                      | Playwright: ingest a tiny fixture DB, start both servers, play one clue end-to-end. Runs in CI.                |
-| P2  | S    | Fixture dataset                     | A committed ~200-clue TSV so tests and e2e runs don't download 100 MB; ingest script accepts `--tsv`.          |
-| P3  | S    | Dev container / setup doc hardening | Codify Node/uv versions (mise or .tool-versions) for contributor machines.                                     |
-| P3  | S    | Bump GitHub Action versions         | checkout/setup-node/setup-uv emit Node 20 deprecation warnings; bump majors when convenient.                   |
+Shipped: lefthook pre-commit hooks (prettier + ruff on staged files, auto-installed via
+`pnpm setup`/`prepare`) and Dependabot (weekly grouped npm/uv/actions PRs with conventional
+prefixes). Remaining:
+
+| Pri | Size | Item                                | Notes                                                                                                 |
+| --- | ---- | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| P2  | S    | Coverage reporting                  | `vitest --coverage` + `pytest --cov` in CI with a visible summary; no hard gate yet.                  |
+| P2  | M    | E2E smoke test                      | Playwright: ingest a tiny fixture DB, start both servers, play one clue end-to-end. Runs in CI.       |
+| P2  | S    | Fixture dataset                     | A committed ~200-clue TSV so tests and e2e runs don't download 100 MB; ingest script accepts `--tsv`. |
+| P3  | S    | Dev container / setup doc hardening | Codify Node/uv versions (mise or .tool-versions) for contributor machines.                            |
+| P3  | S    | Bump GitHub Action versions         | checkout/setup-node/setup-uv emit Node 20 deprecation warnings; bump majors when convenient.          |
 
 ## Epic: AI opponents (Phase 3)
 
