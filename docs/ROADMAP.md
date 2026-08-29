@@ -27,6 +27,9 @@ Actions CI, data ingestion from the clue dataset, and the answer-judging engine 
 
 **Goal: something you want to play daily, not just demo.**
 
+- App shell: React Router (`/` landing, `/play`, `/settings`), a landing page with a Play
+  CTA, and a persisted settings store — game mode (solo now, vs. AI when Phase 3 ships) and
+  answer input (typing now, voice when Phase 4 ships). See the backlog's "App shell" epic.
 - Per-clue answer timer (classic 5s pressure, configurable/off by default).
 - Game settings: era filter (clue values doubled in 2001; old boards feel cheap), category
   count, round selection, seeded games (share a board with a friend).
