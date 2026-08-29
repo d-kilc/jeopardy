@@ -22,10 +22,12 @@ import sqlite3
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from jeopardy_api.cleaning import clean_clue_text, unescape
 from jeopardy_api.db import SCHEMA, db_path
 
 CANDIDATE_URLS = [
@@ -70,29 +72,36 @@ def load(tsv_path: Path, database: Path) -> int:
     conn.executescript(SCHEMA)
     conn.execute("DELETE FROM clues")
     count = 0
-    with tsv_path.open(newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f, delimiter="\t")
-        rows = (
-            (
+
+    def rows(reader: csv.DictReader[str]) -> Iterator[tuple[object, ...]]:
+        for r in reader:
+            if not (r.get("answer") and r.get("question")):
+                continue
+            # Dataset convention: "answer" is the clue read to contestants,
+            # "question" is the correct response.
+            clue_text = clean_clue_text(r["answer"].strip())
+            if clue_text is None:
+                continue
+            yield (
                 int(r["round"]),
                 to_int(r["clue_value"]),
                 to_int(r["daily_double_value"]),
-                r["category"].strip(),
-                r["comments"].strip() or None,
-                r["answer"].strip(),  # the clue read to contestants
-                r["question"].strip(),  # the correct response
+                unescape(r["category"].strip()),
+                unescape(r["comments"].strip()) or None,
+                clue_text,
+                unescape(r["question"].strip()),
                 r["air_date"].strip() or None,
                 r["notes"].strip() or None,
             )
-            for r in reader
-            if r.get("answer") and r.get("question")
-        )
+
+    with tsv_path.open(newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f, delimiter="\t")
         cursor = conn.executemany(
             """INSERT INTO clues
                (round, value, daily_double_value, category, comments,
                 clue_text, correct_response, air_date, notes)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            rows,
+            rows(reader),
         )
         count = cursor.rowcount
     conn.commit()
