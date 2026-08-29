@@ -70,6 +70,12 @@ app. Explicitly prioritized to follow the judging-quality items.
 
 ## Epic: Judging quality (Phases 1–2)
 
+Shipped: the golden judging test set (`apps/api/tests/golden_judgments.py` — the judge's
+contract; grow it with every surprising judgment, and rule/threshold changes must keep it
+green) and number-aware judging (`numbers.py`: spelled numbers ↔ digits incl. year styles
+like "fourteen ninety-two", ordinals ↔ 1st/first, thousands separators) plus initialism
+matching ("FDR" for "Franklin D. Roosevelt"). Remaining:
+
 | Pri | Size | Item                                | Notes                                                                                                                                                                                                                                                                                                                |
 | --- | ---- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P1  | S    | Golden judging test set             | A pytest data file of (guess, answer, expected) triples grown every time a judgment surprises us; threshold changes must keep it green.                                                                                                                                                                              |
