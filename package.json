@@ -1,0 +1,34 @@
+{
+  "name": "jeopardy",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Jeopardy! game — monorepo (React web, FastAPI backend, React Native app planned)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n web,api -c cyan,magenta \"pnpm --filter @jeopardy/web dev\" \"pnpm run dev:api\"",
+    "dev:web": "pnpm --filter @jeopardy/web dev",
+    "dev:api": "uv run --project apps/api uvicorn jeopardy_api.main:app --reload --port 8000",
+    "build": "pnpm --filter @jeopardy/web build",
+    "lint": "pnpm run lint:web && pnpm run lint:api",
+    "lint:web": "pnpm --filter @jeopardy/web lint",
+    "lint:api": "uv run --project apps/api ruff check apps/api",
+    "format": "prettier --write . && uv run --project apps/api ruff format apps/api",
+    "format:check": "prettier --check . && uv run --project apps/api ruff format --check apps/api",
+    "typecheck": "pnpm run typecheck:web && pnpm run typecheck:api",
+    "typecheck:web": "pnpm --filter @jeopardy/web typecheck",
+    "typecheck:api": "uv run --project apps/api mypy apps/api/src apps/api/tests",
+    "test": "pnpm run test:web && pnpm run test:api",
+    "test:web": "pnpm --filter @jeopardy/web test",
+    "test:api": "uv run --project apps/api pytest apps/api",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
+    "setup": "pnpm install && uv sync --project apps/api",
+    "data:ingest": "uv run --project apps/api python apps/api/scripts/ingest_data.py"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.5.3"
+  }
+}

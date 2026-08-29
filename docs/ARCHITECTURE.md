@@ -1,0 +1,57 @@
+# Architecture
+
+## Monorepo
+
+pnpm workspaces hold the JS packages; the Python API lives alongside them and is driven by uv.
+Root `package.json` scripts (and CI) fan out to both toolchains so there is one set of commands
+regardless of language. A future `packages/` directory will hold shared code (e.g. a typed API
+client shared by web and mobile).
+
+| Piece    | Choice                              | Why                                                                                                        |
+| -------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Web      | React 19 + Vite + TypeScript strict | Fast dev loop; RN later keeps us in the React ecosystem                                                    |
+| API      | FastAPI + Python 3.12               | Pydantic models double as API docs; Python is the right home for fuzzy matching and later AI-opponent work |
+| Data     | SQLite (`apps/api/data/clues.db`)   | 550k rows is nothing for SQLite; zero infra locally. Postgres/RDS when we move to AWS                      |
+| Matching | RapidFuzz                           | Fast C++ token-based similarity, no ML infra needed for MVP                                                |
+| CI       | GitHub Actions                      | Free for public repos; jobs mirror `pnpm check` exactly                                                    |
+
+## Data pipeline
+
+`apps/api/scripts/ingest_data.py` downloads `combined_season1-42.tsv` from the dataset repo and
+loads it into SQLite. Dataset columns follow Jeopardy! convention — its `answer` column is the
+clue shown to contestants and `question` is the correct response — so we rename them to
+`clue_text` and `correct_response` at ingest to keep the code unambiguous. The data directory is
+gitignored; every dev machine (and eventually the deploy pipeline) builds it from the script.
+
+## Answer judging (`jeopardy_api/matching.py`)
+
+1. **Normalize** both guess and answer: lowercase, strip diacritics/punctuation, drop
+   question framing ("what is…"), drop leading articles, collapse whitespace.
+2. **Expand** the canonical answer into acceptable variants using dataset conventions:
+   `(William) Shakespeare` → both forms; `Holland (or the Netherlands)` and `car/automobile` →
+   alternates.
+3. **Score** as the max of three guards, accept ≥ 90: RapidFuzz `ratio` (forgives typos),
+   `token_sort_ratio` (forgives word order), and a token-subset rule that accepts partial
+   answers like "Lincoln" for "Abraham Lincoln" (but never a stray "of" for "Wizard of Oz").
+   Each guard is strict on its own axis, so near-misses like "Austria" for "Australia" fail
+   all three.
+
+Judging happens server-side only; the board endpoint never sends `correct_response` to the
+client. The threshold and rules will be tuned against real gameplay (see backlog: judging
+telemetry + golden test set).
+
+## API surface (MVP)
+
+- `GET /api/health` — liveness + clue count
+- `GET /api/board?round=1` — random board: 6 categories × 5 clues (grouped by category +
+  air date so clue difficulty ramps correctly)
+- `POST /api/check-answer` — `{clue_id, guess}` → `{correct, score, correct_response}`
+
+Game state lives in the client for the MVP (single player, nothing to cheat but yourself).
+When AI opponents/multiplayer arrive, state moves server-side into a game-session model.
+
+## Deployment trajectory
+
+Local-only now → GitHub Actions CI (in place) → AWS later: likely S3+CloudFront for the web
+build, ECS Fargate or App Runner for the API, RDS Postgres replacing SQLite, and a CD workflow
+appended to the existing CI file. Decisions get recorded as ADRs in `docs/adr/`.
