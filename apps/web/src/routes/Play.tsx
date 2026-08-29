@@ -73,6 +73,12 @@ export default function Play() {
     };
   }, [state.phase, seed]);
 
+  function closeClueAndRefocus() {
+    dispatch({ type: 'clueClosed' });
+    // The originating cell is now disabled, so hand focus to the board itself.
+    requestAnimationFrame(() => document.getElementById('board')?.focus());
+  }
+
   async function shareBoard() {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -158,6 +164,7 @@ export default function Play() {
       {state.phase === 'wager' && active && (
         <WagerDialog
           title="Daily Double!"
+          sounds={settings.sounds}
           category={active.category}
           score={state.score}
           min={5}
@@ -178,15 +185,17 @@ export default function Play() {
           stake={state.wager ?? active.clue.value ?? 0}
           passCostsStake={state.wager !== null}
           timerSeconds={settings.timerSeconds}
+          sounds={settings.sounds}
           result={state.results[active.clue.id]}
           onResolve={(result) => dispatch({ type: 'clueResolved', result })}
-          onClose={() => dispatch({ type: 'clueClosed' })}
+          onClose={closeClueAndRefocus}
         />
       )}
 
       {state.phase === 'finalWager' && state.final && (
         <WagerDialog
           title="Final Jeopardy!"
+          sounds={settings.sounds}
           category={state.final.category}
           score={state.score}
           min={0}
@@ -203,6 +212,7 @@ export default function Play() {
           stake={state.wager ?? 0}
           passCostsStake
           timerSeconds={settings.timerSeconds}
+          sounds={settings.sounds}
           result={state.results[finalAsClue.id]}
           onResolve={(result) => dispatch({ type: 'finalResolved', result })}
           onClose={() => dispatch({ type: 'finalClosed' })}

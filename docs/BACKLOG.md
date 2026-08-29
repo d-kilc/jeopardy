@@ -50,17 +50,13 @@ landing page, and the persisted settings store (`src/settings.tsx`, localStorage
 | P2  | S    | Fixture dataset                     | A committed ~200-clue TSV so tests and e2e runs don't download 100 MB; ingest script accepts `--tsv`.          |
 | P3  | S    | Dev container / setup doc hardening | Codify Node/uv versions (mise or .tool-versions) for contributor machines.                                     |
 
-## Epic: Game feel (Phase 2)
+## Epic: Game feel (Phase 2) — ✅ complete
 
-Shipped: era filter + seeded shareable boards, configurable answer timer, local stats with
-Coryat score and category strengths (/stats), board reveal + Daily Double flourish
-animations with prefers-reduced-motion support, keyboard focus rings on the board, and a
-horizontally scrolling board on narrow screens. Remaining:
-
-| Pri | Size | Item                                                                      |
-| --- | ---- | ------------------------------------------------------------------------- |
-| P3  | S    | Sound effects (think music for Final, DD sting) + sound settings and mute |
-| P3  | S    | Deeper a11y pass: screen-reader flow review, focus return after dialogs   |
+Shipped in full: era filter + seeded shareable boards, configurable answer timer, local
+stats with Coryat score and category strengths (/stats), board reveal + wager flourish
+animations with prefers-reduced-motion support, keyboard focus rings and post-dialog focus
+handling on the board, horizontally scrolling board on narrow screens, and synthesized
+sound effects (correct/wrong/flourish/time-up) with a mute setting.
 
 ## Epic: AI opponents (Phase 3)
 

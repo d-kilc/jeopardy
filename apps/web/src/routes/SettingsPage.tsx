@@ -11,7 +11,7 @@ interface Option<K extends keyof Settings> {
   disabled?: string; // "coming soon" note; option is visible but not selectable
 }
 
-function SettingCard<K extends 'gameMode' | 'answerInput' | 'era' | 'timerSeconds'>({
+function SettingCard<K extends 'gameMode' | 'answerInput' | 'era' | 'timerSeconds' | 'sounds'>({
   title,
   description,
   settingKey,
@@ -23,7 +23,12 @@ function SettingCard<K extends 'gameMode' | 'answerInput' | 'era' | 'timerSecond
   options: Option<K>[];
 }) {
   const { settings, update } = useSettings();
-  const numeric = typeof settings[settingKey] === 'number';
+  const current = settings[settingKey];
+  const convert = (value: string): Settings[K] => {
+    if (typeof current === 'number') return Number(value) as Settings[K];
+    if (typeof current === 'boolean') return (value === 'true') as Settings[K];
+    return value as Settings[K];
+  };
   return (
     <Card>
       <CardHeader>
@@ -33,9 +38,7 @@ function SettingCard<K extends 'gameMode' | 'answerInput' | 'era' | 'timerSecond
       <CardContent>
         <RadioGroup
           value={String(settings[settingKey])}
-          onValueChange={(value) =>
-            update({ [settingKey]: numeric ? Number(value) : value } as Partial<Settings>)
-          }
+          onValueChange={(value) => update({ [settingKey]: convert(value) } as Partial<Settings>)}
         >
           {options.map((option) => (
             <div key={String(option.value)} className="flex items-start gap-3 py-1">
@@ -128,6 +131,15 @@ export default function SettingsPage() {
           { value: 10, label: '10 seconds', description: 'The pressure of the real show.' },
           { value: 20, label: '20 seconds', description: 'A comfortable middle ground.' },
           { value: 30, label: '30 seconds', description: 'Relaxed, but honest.' },
+        ]}
+      />
+      <SettingCard
+        title="Sound effects"
+        description="Dings for correct answers, buzzes for misses, a flourish on wagers."
+        settingKey="sounds"
+        options={[
+          { value: true, label: 'On', description: 'The full game-show experience.' },
+          { value: false, label: 'Muted', description: 'Silence, for the office players.' },
         ]}
       />
     </div>
