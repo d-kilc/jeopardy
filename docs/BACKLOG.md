@@ -7,14 +7,12 @@ decision.
 
 ## Epic: Core gameplay (Phase 1)
 
-| Pri | Size | Item                        | Notes / acceptance criteria                                                                                                                                                                      |
-| --- | ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P1  | M    | Round progression           | Single → Double (values double, new board) → Final. Round ends when board exhausted (or "end round" button — nobody finishes 30 clues every time).                                               |
-| P1  | M    | Final Jeopardy              | Category reveal → wager (0..max(score, round max)) → clue → answer → resolution.                                                                                                                 |
-| P1  | M    | Daily Doubles               | Backend marks 1 (round 1) / 2 (round 2) clues per board as DD; wager UI before clue reveal; true daily double allowed. Board endpoint must not reveal which clue it is.                          |
-| P1  | S    | Game summary screen         | Final score + per-clue review (your answer vs. correct response); play-again button.                                                                                                             |
-| P1  | S    | Clue text cleanup at ingest | Dataset embeds things like `(Alex: ...)` host remarks and `<a href>` media links in clue text; strip/flag at ingest. Clues whose media (video/audio) was the point should be excluded or marked. |
-| P1  | S    | Empty/error states          | API down, DB missing, board fetch failure — every screen has a sane fallback (the health-check pattern in `App.tsx` is the seed).                                                                |
+Phase 1 has shipped: board, clue/answer flow, scoring, rounds, Daily Doubles, Final
+Jeopardy, summary, error states, and ingest cleanup. Known debt carried forward:
+
+| Pri | Size | Item                       | Notes                                                                                                                      |
+| --- | ---- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| P2  | S    | Hide the Daily Double flag | The board response includes `daily_double` (a devtools user can peek). Proper hiding needs server-side sessions (Phase 3). |
 
 ## Epic: Judging quality (Phases 1–2)
 

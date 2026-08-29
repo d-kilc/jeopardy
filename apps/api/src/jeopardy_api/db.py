@@ -50,6 +50,13 @@ def clue_count(conn: sqlite3.Connection) -> int:
     return int(row["n"])
 
 
+def random_final_clue(conn: sqlite3.Connection) -> sqlite3.Row | None:
+    row: sqlite3.Row | None = conn.execute(
+        "SELECT * FROM clues WHERE round = 3 ORDER BY RANDOM() LIMIT 1"
+    ).fetchone()
+    return row
+
+
 def get_clue(conn: sqlite3.Connection, clue_id: int) -> sqlite3.Row | None:
     row: sqlite3.Row | None = conn.execute(
         "SELECT * FROM clues WHERE id = ?", (clue_id,)

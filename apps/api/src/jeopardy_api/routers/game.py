@@ -1,9 +1,18 @@
 from __future__ import annotations
 
+import random
+
 from fastapi import APIRouter, HTTPException
 
 from jeopardy_api import db, matching
-from jeopardy_api.schemas import AnswerCheckRequest, AnswerCheckResponse, Board, CategoryBoard, Clue
+from jeopardy_api.schemas import (
+    AnswerCheckRequest,
+    AnswerCheckResponse,
+    Board,
+    CategoryBoard,
+    Clue,
+    FinalClue,
+)
 
 router = APIRouter(prefix="/api", tags=["game"])
 
@@ -24,7 +33,7 @@ def get_board(round: int = 1, categories: int = 6, clues_per_category: int = 5) 
         raise HTTPException(status_code=422, detail="round must be 1 or 2")
     with db.connect() as conn:
         groups = db.random_board_categories(conn, round, categories, clues_per_category)
-    return Board(
+    board = Board(
         round=round,
         categories=[
             CategoryBoard(
@@ -44,6 +53,37 @@ def get_board(round: int = 1, categories: int = 6, clues_per_category: int = 5) 
             )
             for category, rows in groups
         ],
+    )
+    _mark_daily_doubles(board)
+    return board
+
+
+def _mark_daily_doubles(board: Board) -> None:
+    """One Daily Double in round 1, two (in distinct categories) in round 2.
+
+    Like the show, never in the top (cheapest) row.
+    """
+    eligible = [c for c in board.categories if len(c.clues) > 1]
+    if not eligible:
+        return
+    count = 1 if board.round == 1 else 2
+    for category in random.sample(eligible, min(count, len(eligible))):
+        random.choice(category.clues[1:]).daily_double = True
+
+
+@router.get("/final")
+def get_final_clue() -> FinalClue:
+    """A random Final Jeopardy! clue (round 3)."""
+    _require_db()
+    with db.connect() as conn:
+        row = db.random_final_clue(conn)
+    if row is None:
+        raise HTTPException(status_code=503, detail="No Final Jeopardy! clues in the database.")
+    return FinalClue(
+        id=row["id"],
+        category=row["category"],
+        comments=row["comments"],
+        clue_text=row["clue_text"],
     )
 
 

@@ -4,10 +4,12 @@ import type { Clue } from '../api';
 export interface ClueResult {
   clue: Clue;
   category: string;
-  guess: string | null; // null = passed
+  guess: string | null; // null = passed (or gave no answer on a wagered clue)
   correct: boolean;
   similarity: number;
   correctResponse: string;
+  /** Amount that was at stake: the board value, or the wager. */
+  stake: number;
   delta: number;
 }
 

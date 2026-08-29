@@ -2,35 +2,57 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import type { Clue } from './api';
 
-const board = {
+function makeClue(id: number, round: number, value: number, dailyDouble = false): Clue {
+  return {
+    id,
+    round,
+    value,
+    category: round === 1 ? 'PRESIDENTS' : 'SCIENCE',
+    comments: null,
+    clue_text: `clue number ${id}`,
+    air_date: null,
+    daily_double: dailyDouble,
+  };
+}
+
+const round1 = {
   round: 1,
-  categories: [
-    {
-      category: 'PRESIDENTS',
-      clues: [
-        {
-          id: 1,
-          round: 1,
-          value: 200,
-          category: 'PRESIDENTS',
-          comments: null,
-          clue_text: 'He was the 16th U.S. president',
-          air_date: null,
-        },
-      ],
-    },
-  ],
+  categories: [{ category: 'PRESIDENTS', clues: [makeClue(1, 1, 200)] }],
 };
+const round2 = {
+  round: 2,
+  categories: [{ category: 'SCIENCE', clues: [makeClue(2, 2, 400)] }],
+};
+const finalClue = { id: 99, category: 'WORLD RIVERS', comments: null, clue_text: 'final clue' };
 
-function mockApi(checkResponse: { correct: boolean; score: number; correct_response: string }) {
+type CheckResponse = { correct: boolean; score: number; correct_response: string };
+
+/** Mock the API: boards by round, the final clue, and a queue of check-answer responses. */
+function mockApi(checks: CheckResponse[], boards = { 1: round1, 2: round2 }) {
+  const queue = [...checks];
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
-      const body = String(url).includes('/api/board') ? board : checkResponse;
+      const path = String(url);
+      let body: unknown;
+      if (path.includes('/api/board')) {
+        body = path.includes('round=2') ? boards[2] : boards[1];
+      } else if (path.includes('/api/final')) {
+        body = finalClue;
+      } else {
+        body = queue.shift() ?? { correct: false, score: 0, correct_response: '?' };
+      }
       return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
     }),
   );
+}
+
+async function answerClue(user: ReturnType<typeof userEvent.setup>, guess: string) {
+  await user.type(screen.getByLabelText(/your answer/i), guess);
+  await user.click(screen.getByRole('button', { name: /^answer$/i }));
+  await user.click(await screen.findByRole('button', { name: /continue/i }));
 }
 
 describe('App', () => {
@@ -38,62 +60,97 @@ describe('App', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders the board after loading', async () => {
-    mockApi({ correct: true, score: 100, correct_response: 'Abraham Lincoln' });
+  it('renders the round 1 board', async () => {
+    mockApi([]);
     render(<App />);
     expect(await screen.findByText('PRESIDENTS')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /presidents for \$200/i })).toBeInTheDocument();
+    expect(screen.getByText(/round 1/i)).toBeInTheDocument();
   });
 
-  it('plays a clue correctly: answer, feedback, score update', async () => {
-    mockApi({ correct: true, score: 95.0, correct_response: 'Abraham Lincoln' });
+  it('advances rounds and skips final on a non-positive score', async () => {
+    mockApi([
+      { correct: true, score: 95, correct_response: 'Abraham Lincoln' },
+      { correct: false, score: 10, correct_response: 'Newton' },
+    ]);
     const user = userEvent.setup();
     render(<App />);
 
+    // Round 1: answer the only clue correctly (+$200); board exhausts into round 2.
     await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
-    expect(screen.getByText(/16th u\.s\. president/i)).toBeInTheDocument();
+    await answerClue(user, 'lincoln');
+    expect(await screen.findByText('SCIENCE')).toBeInTheDocument();
+    expect(screen.getByText(/double jeopardy/i)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/your answer/i), 'who is lincoln');
-    await user.click(screen.getByRole('button', { name: /^answer$/i }));
-
-    expect(await screen.findByText(/correct!/i)).toBeInTheDocument();
-    // one-clue board: closing the feedback finishes the game
-    await user.click(screen.getByRole('button', { name: /back to board/i }));
-    expect(await screen.findByText(/final score: \$200/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 of 1 answered correctly/i)).toBeInTheDocument();
-  });
-
-  it('deducts on a wrong answer and shows the correct response', async () => {
-    mockApi({ correct: false, score: 12.0, correct_response: 'Abraham Lincoln' });
-    const user = userEvent.setup();
-    render(<App />);
-
-    await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
-    await user.type(screen.getByLabelText(/your answer/i), 'george washington');
-    await user.click(screen.getByRole('button', { name: /^answer$/i }));
-
-    expect(await screen.findByText(/abraham lincoln/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /back to board/i }));
+    // Round 2: miss the only clue (−$400) → score −$200 → final is skipped.
+    await user.click(screen.getByRole('button', { name: /science for \$400/i }));
+    await answerClue(user, 'einstein');
     expect(await screen.findByText(/final score: -\$200/i)).toBeInTheDocument();
+    expect(screen.getByText(/final jeopardy! was skipped/i)).toBeInTheDocument();
   });
 
-  it('scores zero on a pass', async () => {
-    mockApi({ correct: false, score: 0, correct_response: 'Abraham Lincoln' });
+  it('plays final jeopardy with a wager', async () => {
+    mockApi([
+      { correct: true, score: 95, correct_response: 'Abraham Lincoln' },
+      { correct: true, score: 95, correct_response: 'Newton' },
+      { correct: true, score: 95, correct_response: 'the Jordan' },
+    ]);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
+    await answerClue(user, 'lincoln');
+    await user.click(await screen.findByRole('button', { name: /science for \$400/i }));
+    await answerClue(user, 'newton');
+
+    // Final: category shown, wager $500 of $600, answer correctly → $1,100.
+    expect(await screen.findByText('WORLD RIVERS')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/your wager/i), '500');
+    await user.click(screen.getByRole('button', { name: /^wager$/i }));
+    expect(await screen.findByText(/final clue/i)).toBeInTheDocument();
+    await answerClue(user, 'jordan');
+    expect(await screen.findByText(/final score: \$1,100/i)).toBeInTheDocument();
+  });
+
+  it('routes a daily double through the wager dialog', async () => {
+    const ddBoard = {
+      round: 1,
+      categories: [{ category: 'PRESIDENTS', clues: [makeClue(1, 1, 200, true)] }],
+    };
+    mockApi([{ correct: false, score: 5, correct_response: 'Lincoln' }], {
+      1: ddBoard,
+      2: round2,
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
+    // Wager dialog appears before the clue text.
+    expect(await screen.findByText(/daily double!/i)).toBeInTheDocument();
+    expect(screen.queryByText(/clue number 1/i)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/your wager/i), '700');
+    await user.click(screen.getByRole('button', { name: /^wager$/i }));
+
+    expect(await screen.findByText(/clue number 1/i)).toBeInTheDocument();
+    expect(screen.getByText(/\$700 at stake/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/your answer/i), 'washington');
+    await user.click(screen.getByRole('button', { name: /^answer$/i }));
+    // wager lost: shown in the feedback and reflected in the header score
+    expect(await screen.findAllByText(/-\$700/i)).toHaveLength(2);
+  });
+
+  it('pass scores zero on a normal clue', async () => {
+    mockApi([{ correct: false, score: 0, correct_response: 'Abraham Lincoln' }]);
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
     await user.click(screen.getByRole('button', { name: /pass/i }));
-
-    expect(await screen.findByText(/passed\. the correct response/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /back to board/i }));
-    expect(await screen.findByText(/final score: \$0/i)).toBeInTheDocument();
+    expect(await screen.findByText(/passed\./i)).toBeInTheDocument();
   });
 
   it('shows an error state when the board fails to load', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('connection refused')));
     render(<App />);
-    expect(await screen.findByText(/couldn’t load the board/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(await screen.findByText(/couldn’t load the game/i)).toBeInTheDocument();
   });
 });

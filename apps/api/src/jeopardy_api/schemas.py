@@ -11,6 +11,16 @@ class Clue(BaseModel):
     comments: str | None = None
     clue_text: str = Field(description="The clue read to the contestant")
     air_date: str | None = None
+    # MVP tradeoff: the flag is visible to a devtools user. Hiding it properly
+    # requires server-side game sessions (see backlog, Phase 3 groundwork).
+    daily_double: bool = False
+
+
+class FinalClue(BaseModel):
+    id: int
+    category: str
+    comments: str | None = None
+    clue_text: str
 
 
 class CategoryBoard(BaseModel):

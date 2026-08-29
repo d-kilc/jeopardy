@@ -16,16 +16,29 @@ import { formatMoney } from '@/game/types';
 interface ClueModalProps {
   clue: Clue;
   category: string;
+  headline: string;
+  /** Amount won on a correct answer / lost on a wrong one. */
+  stake: number;
+  /** Wagered clues (Daily Double, Final) lose the stake even with no answer. */
+  passCostsStake: boolean;
   result: ClueResult | undefined;
   onResolve: (result: ClueResult) => void;
   onClose: () => void;
 }
 
-export default function ClueModal({ clue, category, result, onResolve, onClose }: ClueModalProps) {
+export default function ClueModal({
+  clue,
+  category,
+  headline,
+  stake,
+  passCostsStake,
+  result,
+  onResolve,
+  onClose,
+}: ClueModalProps) {
   const [guess, setGuess] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const value = clue.value ?? 0;
   const answered = result !== undefined;
 
   async function resolve(submitted: string | null) {
@@ -42,7 +55,8 @@ export default function ClueModal({ clue, category, result, onResolve, onClose }
         correct,
         similarity: check.score,
         correctResponse: check.correct_response,
-        delta: passed ? 0 : correct ? value : -value,
+        stake,
+        delta: correct ? stake : passed && !passCostsStake ? 0 : -stake,
       });
     } catch (e) {
       setError((e as Error).message);
@@ -74,7 +88,7 @@ export default function ClueModal({ clue, category, result, onResolve, onClose }
       >
         <DialogHeader>
           <DialogTitle className="text-sm font-bold tracking-wide text-gold uppercase">
-            {category} — {formatMoney(value)}
+            {headline}
           </DialogTitle>
           <DialogDescription className="text-lg leading-relaxed font-semibold text-foreground uppercase text-shadow-board">
             {clue.clue_text}
@@ -101,14 +115,17 @@ export default function ClueModal({ clue, category, result, onResolve, onClose }
               disabled={busy}
               onClick={() => void resolve(null)}
             >
-              Pass
+              {passCostsStake ? "I don't know" : 'Pass'}
             </Button>
             {error && <p className="w-full text-destructive">{error} — try again.</p>}
           </form>
         ) : (
           <>
             {result.guess === null ? (
-              <p>Passed. The correct response: “{result.correctResponse}”</p>
+              <p className={result.delta < 0 ? 'font-bold text-red-400' : ''}>
+                {result.delta < 0 ? `No answer (${formatMoney(result.delta)}). ` : 'Passed. '}
+                The correct response: “{result.correctResponse}”
+              </p>
             ) : result.correct ? (
               <p className="font-bold text-green-400">
                 Correct! “{result.correctResponse}” — {formatMoney(result.delta)}
@@ -121,7 +138,7 @@ export default function ClueModal({ clue, category, result, onResolve, onClose }
             )}
             <DialogFooter>
               <Button autoFocus onClick={onClose}>
-                Back to board
+                Continue
               </Button>
             </DialogFooter>
           </>
