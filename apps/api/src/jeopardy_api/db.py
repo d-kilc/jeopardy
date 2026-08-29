@@ -16,7 +16,8 @@ from typing import Literal
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "clues.db"
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS clues (
+DROP TABLE IF EXISTS clues;
+CREATE TABLE clues (
     id INTEGER PRIMARY KEY,
     round INTEGER NOT NULL,
     value INTEGER,
@@ -26,8 +27,10 @@ CREATE TABLE IF NOT EXISTS clues (
     clue_text TEXT NOT NULL,
     correct_response TEXT NOT NULL,
     air_date TEXT,
+    season INTEGER,
     notes TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_clues_air_date ON clues(air_date);
 CREATE INDEX IF NOT EXISTS idx_clues_category ON clues(category);
 CREATE INDEX IF NOT EXISTS idx_clues_round ON clues(round);
 """
@@ -72,6 +75,57 @@ def random_final_clue(conn: sqlite3.Connection, rng: random.Random) -> sqlite3.R
         return None
     chosen = rng.choice(ids)["id"]
     return get_clue(conn, int(chosen))
+
+
+def seasons(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT season, COUNT(DISTINCT air_date) AS episodes,
+               MIN(air_date) AS first_aired, MAX(air_date) AS last_aired
+        FROM clues WHERE season IS NOT NULL
+        GROUP BY season ORDER BY season
+        """
+    ).fetchall()
+
+
+def episodes(conn: sqlite3.Connection, season: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT air_date, COUNT(*) AS clue_count,
+               COUNT(DISTINCT CASE WHEN round = 1 THEN category END) AS categories
+        FROM clues WHERE season = ?
+        GROUP BY air_date ORDER BY air_date
+        """,
+        (season,),
+    ).fetchall()
+
+
+def episode_board_categories(
+    conn: sqlite3.Connection, round_: int, air_date: str
+) -> list[tuple[str, list[sqlite3.Row]]]:
+    """The actual board of one aired episode, categories in file (board) order."""
+    rows = conn.execute(
+        """
+        SELECT * FROM clues
+        WHERE round = ? AND air_date = ? AND value IS NOT NULL
+        ORDER BY id
+        """,
+        (round_, air_date),
+    ).fetchall()
+    by_category: dict[str, list[sqlite3.Row]] = {}
+    for row in rows:
+        by_category.setdefault(str(row["category"]), []).append(row)
+    return [
+        (category, sorted(clues, key=lambda r: int(r["value"])))
+        for category, clues in by_category.items()
+    ]
+
+
+def episode_final_clue(conn: sqlite3.Connection, air_date: str) -> sqlite3.Row | None:
+    row: sqlite3.Row | None = conn.execute(
+        "SELECT * FROM clues WHERE round = 3 AND air_date = ? LIMIT 1", (air_date,)
+    ).fetchone()
+    return row
 
 
 def get_clue(conn: sqlite3.Connection, clue_id: int) -> sqlite3.Row | None:

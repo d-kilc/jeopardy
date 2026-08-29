@@ -56,6 +56,16 @@ def fetch_tsv(url: str | None, dest: Path) -> None:
     raise SystemExit("Could not download the dataset from any known URL.")
 
 
+def season_of(air_date: str) -> int | None:
+    """Season from air date: seasons run September through July (S1 = 1984-85),
+    with August off-air, so Sept-Dec starts a season and Jan-Jul ends one."""
+    try:
+        year, month = int(air_date[:4]), int(air_date[5:7])
+    except (ValueError, IndexError):
+        return None
+    return year - 1983 if month >= 9 else year - 1984
+
+
 def to_int(value: str) -> int | None:
     value = value.strip().replace("$", "").replace(",", "")
     if not value or value == "0":
@@ -70,7 +80,6 @@ def load(tsv_path: Path, database: Path) -> int:
     database.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(database)
     conn.executescript(SCHEMA)
-    conn.execute("DELETE FROM clues")
     count = 0
 
     def rows(reader: csv.DictReader[str]) -> Iterator[tuple[object, ...]]:
@@ -82,6 +91,7 @@ def load(tsv_path: Path, database: Path) -> int:
             clue_text = clean_clue_text(r["answer"].strip())
             if clue_text is None:
                 continue
+            air_date = r["air_date"].strip() or None
             yield (
                 int(r["round"]),
                 to_int(r["clue_value"]),
@@ -90,7 +100,8 @@ def load(tsv_path: Path, database: Path) -> int:
                 unescape(r["comments"].strip()) or None,
                 clue_text,
                 unescape(r["question"].strip()),
-                r["air_date"].strip() or None,
+                air_date,
+                season_of(air_date) if air_date else None,
                 r["notes"].strip() or None,
             )
 
@@ -99,8 +110,8 @@ def load(tsv_path: Path, database: Path) -> int:
         cursor = conn.executemany(
             """INSERT INTO clues
                (round, value, daily_double_value, category, comments,
-                clue_text, correct_response, air_date, notes)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                clue_text, correct_response, air_date, season, notes)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             rows(reader),
         )
         count = cursor.rowcount
