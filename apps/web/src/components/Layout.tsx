@@ -7,14 +7,14 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 
 export default function Layout() {
   return (
-    <div className="mx-auto max-w-6xl p-6">
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-4">
         <Link to="/" className="no-underline">
-          <h1 className="my-2 text-4xl font-black tracking-wider text-gold uppercase text-shadow-board">
+          <h1 className="my-2 text-2xl font-black tracking-wider text-gold uppercase text-shadow-board sm:text-4xl">
             Jeopardy!
           </h1>
         </Link>
-        <nav className="flex items-baseline gap-6">
+        <nav className="flex items-baseline gap-4 sm:gap-6">
           <NavLink to="/play" className={navLink}>
             Play
           </NavLink>
