@@ -18,6 +18,9 @@ export default function Layout() {
           <NavLink to="/play" className={navLink}>
             Play
           </NavLink>
+          <NavLink to="/episodes" className={navLink}>
+            Episodes
+          </NavLink>
           <NavLink to="/stats" className={navLink}>
             Stats
           </NavLink>

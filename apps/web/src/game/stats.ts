@@ -2,6 +2,9 @@ import type { ClueResult } from './types';
 
 export interface GameRecord {
   playedAt: string; // ISO timestamp
+  /** 'random' seeded board, or an aired episode identified by its date. */
+  mode: 'random' | 'episode';
+  episodeDate: string | null;
   score: number;
   /** Coryat score: board values only — wagering skill factored out.
    * Correct adds the board value, wrong subtracts it (Daily Doubles count at
@@ -17,9 +20,15 @@ export interface GameRecord {
 const STORAGE_KEY = 'jeopardy.stats.v1';
 const MAX_GAMES = 200;
 
-export function buildRecord(review: ClueResult[], score: number): GameRecord {
+export function buildRecord(
+  review: ClueResult[],
+  score: number,
+  episodeDate: string | null = null,
+): GameRecord {
   const record: GameRecord = {
     playedAt: new Date().toISOString(),
+    mode: episodeDate ? 'episode' : 'random',
+    episodeDate,
     score,
     coryat: 0,
     right: 0,
@@ -65,6 +74,23 @@ export function recordGame(record: GameRecord): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
   } catch {
     // Storage unavailable — stats are best-effort.
+  }
+}
+
+export function playedEpisodes(games: GameRecord[]): Map<string, GameRecord> {
+  const map = new Map<string, GameRecord>();
+  // Games are stored newest-first; keep the first (most recent) per episode.
+  for (const game of games) {
+    if (game.episodeDate && !map.has(game.episodeDate)) map.set(game.episodeDate, game);
+  }
+  return map;
+}
+
+export function resetStats(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage unavailable — nothing to reset.
   }
 }
 

@@ -33,9 +33,12 @@ stats with Coryat score and category strengths, board/wager animations with
 `prefers-reduced-motion` support, keyboard focus handling, mobile-width board, and
 synthesized sound effects with a mute setting.
 
-## 🔜 Phase 2.5 — Game modes & history
+## ✅ Phase 2.5 — Game modes & history _(shipped 2026-08-29)_
 
-**Goal: play any game from four decades of history — and remember what you've played.**
+Shipped: episode play by season + air date (real boards, real Daily Double placements,
+the episode's actual Final), the `/episodes` picker with played/partial marking and
+per-episode scores, local played-game history, and a confirm-guarded stats reset.
+Original goal statement follows.
 
 - **Episode play**: choose a specific historical game by season + episode or by air date, and
   play its actual boards (both rounds + that episode's Final) rather than a random mix.

@@ -46,6 +46,66 @@ describe('routes', () => {
     );
   });
 
+  it('lists seasons and episodes with played marking', async () => {
+    localStorage.setItem(
+      'jeopardy.stats.v1',
+      JSON.stringify([
+        {
+          playedAt: '2026-01-01T00:00:00Z',
+          mode: 'episode',
+          episodeDate: '2003-09-08',
+          score: 1200,
+          coryat: 1000,
+          right: 3,
+          wrong: 1,
+          passed: 0,
+          categories: {},
+        },
+      ]),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const body = String(url).includes('/api/seasons')
+          ? [
+              {
+                season: 20,
+                episodes: 2,
+                first_aired: '2003-09-08',
+                last_aired: '2004-07-23',
+              },
+            ]
+          : [
+              { air_date: '2003-09-08', clue_count: 53, categories: 6, complete: false },
+              { air_date: '2003-09-09', clue_count: 61, categories: 6, complete: true },
+            ];
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt('/episodes');
+    await user.click(await screen.findByRole('button', { name: 'S20' }));
+    expect(await screen.findByText('2003-09-08')).toBeInTheDocument();
+    expect(screen.getByText(/played · \$1,200/i)).toBeInTheDocument();
+    expect(screen.getByText('partial')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /replay/i })).toHaveAttribute(
+      'href',
+      '/play?date=2003-09-08',
+    );
+    const playLinks = screen.getAllByRole('link', { name: /^play$/i });
+    expect(playLinks.map((l) => l.getAttribute('href'))).toContain('/play?date=2003-09-09');
+  });
+
+  it('resets stats from settings behind a confirm', async () => {
+    localStorage.setItem('jeopardy.stats.v1', '[{"score":1}]');
+    const user = userEvent.setup();
+    renderAt('/settings');
+    await user.click(screen.getByRole('button', { name: /reset stats…/i }));
+    await user.click(screen.getByRole('button', { name: /yes, delete everything/i }));
+    expect(localStorage.getItem('jeopardy.stats.v1')).toBeNull();
+    expect(screen.getByText(/stats cleared/i)).toBeInTheDocument();
+  });
+
   it('shows a themed 404 for unknown paths', () => {
     renderAt('/nope');
     expect(screen.getByText(/\$404/)).toBeInTheDocument();

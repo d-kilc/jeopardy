@@ -41,20 +41,20 @@ with prefers-reduced-motion support, keyboard focus rings and post-dialog focus 
 horizontally scrolling board on narrow screens, and synthesized sound effects
 (correct/wrong/flourish/time-up) with a mute setting.
 
-## Epic: Game modes & history (Phase 2.5) — 🔜 next
+## Epic: Game modes & history (Phase 2.5) — ✅ shipped, follow-up remains
 
-Play a specific historical episode, not just random boards — and keep a record of what
-you've played. See the roadmap's Phase 2.5 for the narrative.
+Shipped: season metadata at ingest (Sept–Jul seasons, exactly 1–42), episode endpoints
+(`/api/seasons`, `/api/episodes?season=`, `date` param on board/final returning an aired
+episode's real boards with the dataset's actual Daily Double placements), episode play via
+`/play?date=`, the `/episodes` season → air-date picker with played/partial badges and
+per-episode scores, played-game history in the stats store (mode + episode identity;
+episode games labeled in /stats), and a confirm-guarded local stats reset in Settings.
+Remaining:
 
-| Pri | Size | Item                        | Notes / acceptance criteria                                                                                                                                                                                                                         |
-| --- | ---- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | M    | Season/episode metadata     | Ingest a `season` column (from the dataset's per-season files or air-date ranges) and an episode identity (air_date already serves as the natural key). Migration: bump the ingest and re-run.                                                      |
-| P1  | M    | Episode endpoints           | `GET /api/seasons` (seasons + episode counts), `GET /api/episodes?season=N` (air dates + a teaser, e.g. category names), `GET /api/board?date=YYYY-MM-DD&round=N` returning that episode's actual board, and its real Final via `/api/final?date=`. |
-| P1  | M    | Episode play flow           | `/play?date=...` plays that episode's rounds and Final; the summary notes which episode was played. Seeds stay for random mode; date takes precedence over seed.                                                                                    |
-| P1  | M    | Episode picker UI           | New route (e.g. `/episodes`): season list → episode list by air date; landing gains the random-vs-episode choice. Played episodes are visibly marked (see history below).                                                                           |
-| P1  | M    | Played-game history (local) | Extend the stats store: each game record carries its mode and episode identity (air date) when applicable. Episode picker and `/stats` list played episodes with score/Coryat/right-wrong per game. Server-side persistence arrives with Phase 6.   |
-| P1  | S    | Reset stats & history       | Settings action wiping local stats/history behind an explicit confirm. (Server-side reset ships with accounts, Phase 6.)                                                                                                                            |
-| P2  | S    | Replay an episode           | Playing an already-played episode is allowed but labeled (replays flagged in history so aggregate stats can exclude them).                                                                                                                          |
+| Pri | Size | Item                     | Notes                                                                                  |
+| --- | ---- | ------------------------ | -------------------------------------------------------------------------------------- |
+| P2  | S    | Exclude replays in stats | Aggregate stats currently count replays; flag and exclude repeat plays of an episode.  |
+| P2  | S    | Episode search/jump      | The picker lists whole seasons (150-230 rows); add a jump-to-date input and/or search. |
 
 ## Epic: Mobile web polish (prioritized)
 

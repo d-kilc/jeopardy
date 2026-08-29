@@ -81,6 +81,9 @@ export default function Stats() {
               <li key={game.playedAt} className="flex justify-between gap-4">
                 <span className="text-muted-foreground">
                   {new Date(game.playedAt).toLocaleDateString()}
+                  {game.mode === 'episode' && game.episodeDate && (
+                    <span className="ml-2 text-xs uppercase">ep. {game.episodeDate}</span>
+                  )}
                 </span>
                 <span>
                   {formatMoney(game.score)} · Coryat {formatMoney(game.coryat)} · {game.right}✓{' '}

@@ -48,21 +48,46 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export interface SeasonInfo {
+  season: number;
+  episodes: number;
+  first_aired: string;
+  last_aired: string;
+}
+
+export interface EpisodeInfo {
+  air_date: string;
+  clue_count: number;
+  categories: number;
+  complete: boolean;
+}
+
 export interface BoardOptions {
   era?: 'modern' | 'classic' | 'all';
   seed?: string;
+  date?: string;
 }
 
 export const api = {
   health: () => request<Health>('/api/health'),
   board: (round = 1, options: BoardOptions = {}) => {
     const params = new URLSearchParams({ round: String(round) });
-    if (options.era) params.set('era', options.era);
-    if (options.seed) params.set('seed', options.seed);
+    if (options.date) params.set('date', options.date);
+    else {
+      if (options.era) params.set('era', options.era);
+      if (options.seed) params.set('seed', options.seed);
+    }
     return request<Board>(`/api/board?${params}`);
   },
-  final: (seed?: string) =>
-    request<FinalClue>(seed ? `/api/final?seed=${encodeURIComponent(seed)}` : '/api/final'),
+  final: (options: { seed?: string; date?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (options.date) params.set('date', options.date);
+    else if (options.seed) params.set('seed', options.seed);
+    const query = params.toString();
+    return request<FinalClue>(query ? `/api/final?${query}` : '/api/final');
+  },
+  seasons: () => request<SeasonInfo[]>('/api/seasons'),
+  episodes: (season: number) => request<EpisodeInfo[]>(`/api/episodes?season=${season}`),
   checkAnswer: (clueId: number, guess: string) =>
     request<AnswerCheck>('/api/check-answer', {
       method: 'POST',
