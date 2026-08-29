@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api, type Clue } from '@/api';
 import Board from '@/components/Board';
@@ -7,6 +7,7 @@ import Summary from '@/components/Summary';
 import WagerDialog from '@/components/WagerDialog';
 import { Button } from '@/components/ui/button';
 import { dailyDoubleMaxWager, finalMaxWager, gameReducer, initialState } from '@/game/reducer';
+import { buildRecord, recordGame } from '@/game/stats';
 import { formatMoney } from '@/game/types';
 import { useSettings } from '@/settings';
 
@@ -26,6 +27,7 @@ export default function Play() {
   const { settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
+  const recordedRef = useRef(false);
   const seed = searchParams.get('seed');
 
   // Every game gets a seed in the URL, so any board is shareable by link.
@@ -36,8 +38,16 @@ export default function Play() {
   function startNewGame() {
     setSearchParams({ seed: newSeed() }, { replace: true });
     setCopied(false);
+    recordedRef.current = false;
     dispatch({ type: 'restarted' });
   }
+
+  // Record the finished game into local stats exactly once per game.
+  useEffect(() => {
+    if (state.phase !== 'summary' || recordedRef.current) return;
+    recordedRef.current = true;
+    recordGame(buildRecord(state.review, state.score));
+  }, [state.phase, state.review, state.score]);
 
   useEffect(() => {
     if (state.phase !== 'loading' || !seed) return;
