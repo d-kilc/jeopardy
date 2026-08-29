@@ -12,6 +12,8 @@ CLUES = [
     # (round, value, category, clue_text, correct_response, air_date)
     (1, 200, "PRESIDENTS", "He was the 16th U.S. president", "Abraham Lincoln", "2005-01-01"),
     (1, 400, "PRESIDENTS", "First U.S. president", "George Washington", "2005-01-01"),
+    (1, 200, "SCIENCE", "Symbol Fe", "iron", "2005-01-01"),
+    (2, 800, "OPERA", "Composer of Aida", "Verdi", "2005-01-01"),
     (
         3,
         None,
@@ -25,6 +27,11 @@ CLUES = [
 ]
 
 
+def _season_of(air_date: str) -> int:
+    year, month = int(air_date[:4]), int(air_date[5:7])
+    return year - 1983 if month >= 9 else year - 1984
+
+
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     db_file = tmp_path / "clues.db"
@@ -32,9 +39,21 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     conn.executescript(SCHEMA)
     for round_, value, category, clue_text, response, air_date in CLUES:
         conn.execute(
-            """INSERT INTO clues (round, value, category, clue_text, correct_response, air_date)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (round_, value, category, clue_text, response, air_date),
+            """INSERT INTO clues
+               (round, value, category, clue_text, correct_response, air_date, season,
+                daily_double_value)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                round_,
+                value,
+                category,
+                clue_text,
+                response,
+                air_date,
+                _season_of(air_date),
+                # Mark the $400 PRESIDENTS clue as the episode's Daily Double.
+                1000 if clue_text == "First U.S. president" else None,
+            ),
         )
     conn.commit()
     conn.close()
@@ -117,6 +136,41 @@ def test_seeded_final_is_deterministic(client: TestClient) -> None:
     first = client.get("/api/final", params={"seed": "abc"}).json()
     second = client.get("/api/final", params={"seed": "abc"}).json()
     assert first == second
+
+
+def test_seasons_and_episodes(client: TestClient) -> None:
+    seasons = client.get("/api/seasons").json()
+    assert {s["season"] for s in seasons} == {6, 17, 21}  # 1990-01, 2001-01, 2005-01
+    s21 = next(s for s in seasons if s["season"] == 21)
+    assert s21["episodes"] == 1
+
+    episodes = client.get("/api/episodes", params={"season": 21}).json()
+    assert episodes == [
+        {"air_date": "2005-01-01", "clue_count": 4, "categories": 2, "complete": False}
+    ]
+    assert client.get("/api/episodes", params={"season": 99}).status_code == 404
+
+
+def test_episode_board_uses_real_daily_double(client: TestClient) -> None:
+    board = client.get("/api/board", params={"round": 1, "date": "2005-01-01"}).json()
+    assert [c["category"] for c in board["categories"]] == ["PRESIDENTS", "SCIENCE"]
+    dd_flags = {
+        clue["clue_text"]: clue["daily_double"]
+        for category in board["categories"]
+        for clue in category["clues"]
+    }
+    assert dd_flags["First U.S. president"] is True
+    assert dd_flags["He was the 16th U.S. president"] is False
+    # Round 2 of the same episode
+    round2 = client.get("/api/board", params={"round": 2, "date": "2005-01-01"}).json()
+    assert round2["categories"][0]["category"] == "OPERA"
+    assert client.get("/api/board", params={"round": 1, "date": "1999-12-31"}).status_code == 404
+
+
+def test_episode_final(client: TestClient) -> None:
+    final = client.get("/api/final", params={"date": "2001-01-01"}).json()
+    assert final["category"] == "WORLD RIVERS"
+    assert client.get("/api/final", params={"date": "2005-01-01"}).status_code == 404
 
 
 def test_final_clue(client: TestClient) -> None:

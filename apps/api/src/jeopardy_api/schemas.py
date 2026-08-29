@@ -33,6 +33,22 @@ class Board(BaseModel):
     categories: list[CategoryBoard]
 
 
+class SeasonInfo(BaseModel):
+    season: int
+    episodes: int
+    first_aired: str
+    last_aired: str
+
+
+class EpisodeInfo(BaseModel):
+    air_date: str
+    clue_count: int
+    categories: int
+    complete: bool = Field(
+        description="True when all 61 clues survived (unrevealed/media clues can be missing)"
+    )
+
+
 class AnswerCheckRequest(BaseModel):
     clue_id: int
     guess: str
