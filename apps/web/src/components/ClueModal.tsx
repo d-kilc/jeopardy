@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type Clue } from '@/api';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +22,8 @@ interface ClueModalProps {
   /** Wagered clues (Daily Double, Final) lose the stake even with no answer. */
   passCostsStake: boolean;
   result: ClueResult | undefined;
+  /** Seconds allowed to answer; 0 or undefined = no timer. */
+  timerSeconds?: number;
   onResolve: (result: ClueResult) => void;
   onClose: () => void;
 }
@@ -33,37 +35,61 @@ export default function ClueModal({
   stake,
   passCostsStake,
   result,
+  timerSeconds = 0,
   onResolve,
   onClose,
 }: ClueModalProps) {
   const [guess, setGuess] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [remaining, setRemaining] = useState(timerSeconds);
+  const busyRef = useRef(false);
   const answered = result !== undefined;
 
-  async function resolve(submitted: string | null) {
-    setBusy(true);
-    setError(null);
-    try {
-      const check = await api.checkAnswer(clue.id, submitted ?? '');
-      const passed = submitted === null;
-      const correct = !passed && check.correct;
-      onResolve({
-        clue,
-        category,
-        guess: submitted,
-        correct,
-        similarity: check.score,
-        correctResponse: check.correct_response,
-        stake,
-        delta: correct ? stake : passed && !passCostsStake ? 0 : -stake,
-      });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const resolve = useCallback(
+    async (submitted: string | null) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        const check = await api.checkAnswer(clue.id, submitted ?? '');
+        const passed = submitted === null;
+        const correct = !passed && check.correct;
+        onResolve({
+          clue,
+          category,
+          guess: submitted,
+          correct,
+          similarity: check.score,
+          correctResponse: check.correct_response,
+          stake,
+          delta: correct ? stake : passed && !passCostsStake ? 0 : -stake,
+        });
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    },
+    [clue, category, stake, passCostsStake, onResolve],
+  );
+
+  // Countdown: running out of time resolves as "no answer".
+  useEffect(() => {
+    if (answered || timerSeconds <= 0) return;
+    const startedAt = Date.now();
+    const id = setInterval(() => {
+      const left = timerSeconds - (Date.now() - startedAt) / 1000;
+      setRemaining(Math.max(0, Math.ceil(left)));
+      if (left <= 0) {
+        clearInterval(id);
+        void resolve(null);
+      }
+    }, 200);
+    return () => clearInterval(id);
+  }, [answered, timerSeconds, resolve]);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -94,6 +120,20 @@ export default function ClueModal({
             {clue.clue_text}
           </DialogDescription>
         </DialogHeader>
+
+        {!answered && timerSeconds > 0 && (
+          <div className="mx-auto w-full max-w-sm" aria-label={`${remaining} seconds remaining`}>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={`h-full transition-[width] duration-200 ${
+                  remaining <= 3 ? 'bg-red-400' : 'bg-gold'
+                }`}
+                style={{ width: `${(remaining / timerSeconds) * 100}%` }}
+              />
+            </div>
+            <p className="mt-1 text-center text-xs text-muted-foreground">{remaining}s</p>
+          </div>
+        )}
 
         {!answered ? (
           <form className="flex flex-wrap items-center gap-2" onSubmit={handleSubmit}>

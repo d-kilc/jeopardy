@@ -167,6 +167,7 @@ export default function Play() {
           }
           stake={state.wager ?? active.clue.value ?? 0}
           passCostsStake={state.wager !== null}
+          timerSeconds={settings.timerSeconds}
           result={state.results[active.clue.id]}
           onResolve={(result) => dispatch({ type: 'clueResolved', result })}
           onClose={() => dispatch({ type: 'clueClosed' })}
@@ -191,6 +192,7 @@ export default function Play() {
           headline={`Final Jeopardy! — ${finalAsClue.category} — ${formatMoney(state.wager ?? 0)} at stake`}
           stake={state.wager ?? 0}
           passCostsStake
+          timerSeconds={settings.timerSeconds}
           result={state.results[finalAsClue.id]}
           onResolve={(result) => dispatch({ type: 'finalResolved', result })}
           onClose={() => dispatch({ type: 'finalClosed' })}

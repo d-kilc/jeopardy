@@ -38,6 +38,7 @@ describe('settings store', () => {
       gameMode: 'opponents',
       answerInput: 'typing',
       era: 'modern',
+      timerSeconds: 0,
     });
   });
 
