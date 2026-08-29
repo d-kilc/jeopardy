@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/d-kilc/jeopardy/compare/v0.2.0...v0.3.0) (2026-08-29)
+
+
+### Features
+
+* episode play, picker, game history, and stats reset ([#28](https://github.com/d-kilc/jeopardy/issues/28)) ([a625831](https://github.com/d-kilc/jeopardy/commit/a625831c07abd6df705fd1f034a2d50a4b48f262))
+* mobile web polish — phone-first board and keyboard-safe dialogs ([#24](https://github.com/d-kilc/jeopardy/issues/24)) ([aeb01b4](https://github.com/d-kilc/jeopardy/commit/aeb01b427f02d8066a7383a91a5f36d85d11319d))
+* number-aware judging, initialisms, and the golden test set ([#22](https://github.com/d-kilc/jeopardy/issues/22)) ([9e8956e](https://github.com/d-kilc/jeopardy/commit/9e8956e0bf27486c0db16583627820b1367d890b))
+* season metadata and episode endpoints ([#27](https://github.com/d-kilc/jeopardy/issues/27)) ([df4b943](https://github.com/d-kilc/jeopardy/commit/df4b943b82131a663bcd69c9a55741e0d8de57a2))
+* transposed board layout on phones ([#25](https://github.com/d-kilc/jeopardy/issues/25)) ([e2addb5](https://github.com/d-kilc/jeopardy/commit/e2addb5c98d99468c141ea645bd72b2b54cff0d2))
+
 ## [0.2.0](https://github.com/d-kilc/jeopardy/compare/v0.1.0...v0.2.0) (2026-08-29)
 
 
