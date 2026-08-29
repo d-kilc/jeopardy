@@ -61,8 +61,13 @@ Robust, current documentation is an explicit priority for this project.
   criteria) even when they won't be built soon.
 - Surprising or contested technical decisions become ADRs in `docs/adr/` (numbered, dated,
   with context/decision/consequences).
-- The README's quickstart, scripts table, and repo layout must stay accurate — update them
-  when commands or structure change.
+- **Keep every doc fresh, not just the backlog**: when shipping touches API surface, routes,
+  stores, or commands, sweep the whole docs set — README (quickstart, scripts, "playable
+  today"), ARCHITECTURE (API surface, frontend structure), WORKFLOW, and this file — in the
+  shipping PR. Periodically audit for drift even without a trigger; stale docs are bugs.
+- **Release milestones live in BACKLOG.md**: the milestone table maps epics to versions;
+  when a release is cut, mark its row released with the date. New epics get assigned to a
+  milestone when added.
 - This file is part of the discipline: when a standard or practice changes, update CLAUDE.md
   in the same PR.
 
