@@ -14,6 +14,49 @@ Jeopardy, summary, error states, and ingest cleanup. Known debt carried forward:
 | --- | ---- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | P2  | S    | Hide the Daily Double flag | The board response includes `daily_double` (a devtools user can peek). Proper hiding needs server-side sessions (Phase 3). |
 
+## Epic: App shell, navigation & settings (Phase 1.5)
+
+The app is currently one screen with an internal state machine. Before more surface area
+lands (stats, opponents, era filters), it needs real navigation and a home for user
+preferences.
+
+### Routing (React Router)
+
+| Pri | Size | Item                    | Notes / acceptance criteria                                                                                                                                                                                                                                                                                                                                    |
+| --- | ---- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | M    | React Router foundation | Adopt React Router (v7, library mode — no framework/SSR). Routes: `/` landing, `/play` game, `/settings`. Unknown paths get a themed 404 with a link home. Shared layout route renders the header (logo links to `/`). The game's reducer stays route-local to `/play` — leaving mid-game abandons the game (confirm-on-leave is a later nicety, noted below). |
+| P2  | S    | Leave-game guard        | Navigating away from `/play` mid-game prompts before abandoning (router blocker API).                                                                                                                                                                                                                                                                          |
+
+### Landing page
+
+| Pri | Size | Item         | Notes / acceptance criteria                                                                                                                                                                                                                                                                                   |
+| --- | ---- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | M    | Landing page | `/`: hero with the show-style branding, a prominent **Play** CTA (→ `/play`), a short "how it works" (answer in question form optional, fuzzy judging, wagers), link to Settings, dataset attribution + non-commercial note. Later additions get slots here: resume-game card, stats teaser, daily challenge. |
+
+### Settings
+
+Settings live in a persisted store (localStorage; schema versioned so future migrations are
+possible) behind a `SettingsProvider` context. Reading them is synchronous at app start;
+writes persist immediately. When accounts arrive (Phase 6), the store syncs server-side.
+
+Schema v1 sketch:
+
+```ts
+interface Settings {
+  version: 1;
+  gameMode: 'solo' | 'opponents'; // 'opponents' selectable when Phase 3 ships
+  answerInput: 'typing' | 'voice'; // 'voice' selectable when Phase 4 ships
+}
+```
+
+| Pri | Size | Item                             | Notes / acceptance criteria                                                                                                                                                                                  |
+| --- | ---- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P1  | M    | Settings screen + store          | `/settings`: persisted store as above, radio-group UI per setting, defaults `solo` + `typing`. Unknown/corrupt stored values fall back to defaults (never crash).                                            |
+| P1  | S    | Setting: game mode               | Single player (default) vs. AI opponents. Opponents option is visible but disabled with a "coming soon" note until Phase 3; once sessions/opponents exist, `/play` reads this to decide what game to create. |
+| P1  | S    | Setting: answer input            | Typing (default) vs. voice. Voice is visible but disabled until Phase 4; once voice ships, the clue modal reads this to choose input capture. Both modes always feed the same server-side judge.             |
+| P2  | S    | Settings: gameplay options       | Wire the existing Game-feel items through the store as they ship: answer timer on/off + duration, era/season filter, category count. One store, one screen — no scattered toggles.                           |
+| P2  | S    | Mode picker on landing (stretch) | Once opponents exist, the Play CTA splits (Play solo / Play vs. AI) prefilled from settings.                                                                                                                 |
+
 ## Epic: Judging quality (Phases 1–2)
 
 | Pri | Size | Item                        | Notes                                                                                                                                             |
