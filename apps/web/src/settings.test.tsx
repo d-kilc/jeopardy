@@ -33,7 +33,12 @@ describe('settings store', () => {
     act(() => capturedUpdate({ gameMode: 'opponents' }));
     expect(screen.getByTestId('mode')).toHaveTextContent('opponents');
     const stored = JSON.parse(localStorage.getItem('jeopardy.settings')!) as Settings;
-    expect(stored).toEqual({ version: 1, gameMode: 'opponents', answerInput: 'typing' });
+    expect(stored).toEqual({
+      version: 1,
+      gameMode: 'opponents',
+      answerInput: 'typing',
+      era: 'modern',
+    });
   });
 
   it('rehydrates persisted settings on mount', () => {

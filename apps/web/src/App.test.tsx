@@ -79,6 +79,16 @@ describe('App', () => {
     expect(screen.getByText(/round 1/i)).toBeInTheDocument();
   });
 
+  it('requests the board with a seed and the era setting', async () => {
+    mockApi([]);
+    renderAt('/play');
+    await screen.findByText('PRESIDENTS');
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    const boardCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/board'));
+    expect(String(boardCall?.[0])).toMatch(/era=modern/);
+    expect(String(boardCall?.[0])).toMatch(/seed=[a-z0-9]+/);
+  });
+
   it('advances rounds and skips final on a non-positive score', async () => {
     mockApi([
       { correct: true, score: 95, correct_response: 'Abraham Lincoln' },

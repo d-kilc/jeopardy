@@ -50,6 +50,8 @@ describe('routes', () => {
       expect(screen.getByRole('radio', { name: /typing/i })).toBeChecked();
       expect(screen.getByRole('radio', { name: /versus ai opponents/i })).toBeDisabled();
       expect(screen.getByRole('radio', { name: /voice/i })).toBeDisabled();
+      expect(screen.getByRole('radio', { name: /modern/i })).toBeChecked();
+      expect(screen.getByRole('radio', { name: /classic/i })).toBeEnabled();
     });
 
     it('falls back to defaults on corrupt stored settings', () => {

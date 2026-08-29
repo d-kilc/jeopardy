@@ -48,10 +48,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export interface BoardOptions {
+  era?: 'modern' | 'classic' | 'all';
+  seed?: string;
+}
+
 export const api = {
   health: () => request<Health>('/api/health'),
-  board: (round = 1) => request<Board>(`/api/board?round=${round}`),
-  final: () => request<FinalClue>('/api/final'),
+  board: (round = 1, options: BoardOptions = {}) => {
+    const params = new URLSearchParams({ round: String(round) });
+    if (options.era) params.set('era', options.era);
+    if (options.seed) params.set('seed', options.seed);
+    return request<Board>(`/api/board?${params}`);
+  },
+  final: (seed?: string) =>
+    request<FinalClue>(seed ? `/api/final?seed=${encodeURIComponent(seed)}` : '/api/final'),
   checkAnswer: (clueId: number, guess: string) =>
     request<AnswerCheck>('/api/check-answer', {
       method: 'POST',
