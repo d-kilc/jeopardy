@@ -58,10 +58,12 @@ you've played. See the roadmap's Phase 2.5 for the narrative.
 
 ## Epic: Mobile web polish (prioritized)
 
-Shipped: phone-first board (fits 6 columns at 390px with responsive cell/text sizing;
-horizontal scroll only as a fallback), top-anchored clue/wager dialogs so the on-screen
-keyboard doesn't cover the answer input (with max-height + internal scroll), and compact
-header/nav/score at small widths. Verified at 390px via in-browser emulation. Remaining:
+Shipped: transposed phone board (categories run down the left column, each category's
+clues extend rightward as a row — the whole board fits a 390px screen with no scrolling;
+layout switches via matchMedia at the sm breakpoint), top-anchored clue/wager dialogs so
+the on-screen keyboard doesn't cover the answer input (max-height + internal scroll), and
+compact header/nav/score at small widths. Verified at 390px via in-browser emulation.
+Remaining:
 
 | Pri | Size | Item                     | Notes / acceptance criteria                                                                                                       |
 | --- | ---- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
