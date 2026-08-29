@@ -49,6 +49,8 @@ CI (GitHub Actions) runs the same checks on every push/PR — see `.github/workf
 
 The product plan lives in [docs/ROADMAP.md](docs/ROADMAP.md); the itemized work queue in
 [docs/BACKLOG.md](docs/BACKLOG.md); design decisions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Development process — feature branches, conventional commits, automated releases — is in
+[docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 ## Data & trademark note
 
