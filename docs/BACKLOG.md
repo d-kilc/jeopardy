@@ -52,14 +52,15 @@ landing page, and the persisted settings store (`src/settings.tsx`, localStorage
 
 ## Epic: Game feel (Phase 2)
 
-| Pri | Size | Item                                                                       |
-| --- | ---- | -------------------------------------------------------------------------- |
-| P2  | S    | Answer timer (configurable, default off)                                   |
-| P2  | M    | Era/season filter + seeded boards (shareable board URLs)                   |
-| P2  | M    | Local stats: history, Coryat score, category strengths                     |
-| P2  | M    | Accessibility: keyboard-only play, ARIA on board grid, reduced motion      |
-| P2  | M    | Visual polish: board reveal, DD flourish, Final music, mobile-width layout |
-| P3  | S    | Sound settings & mute                                                      |
+Shipped: era filter + seeded shareable boards, configurable answer timer, local stats with
+Coryat score and category strengths (/stats), board reveal + Daily Double flourish
+animations with prefers-reduced-motion support, keyboard focus rings on the board, and a
+horizontally scrolling board on narrow screens. Remaining:
+
+| Pri | Size | Item                                                                      |
+| --- | ---- | ------------------------------------------------------------------------- |
+| P3  | S    | Sound effects (think music for Final, DD sting) + sound settings and mute |
+| P3  | S    | Deeper a11y pass: screen-reader flow review, focus return after dialogs   |
 
 ## Epic: AI opponents (Phase 3)
 
