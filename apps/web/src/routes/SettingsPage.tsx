@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { resetStats } from '@/game/stats';
 import { useSettings, type Settings } from '@/settings';
 
 interface Option<K extends keyof Settings> {
@@ -64,6 +67,46 @@ function SettingCard<K extends 'gameMode' | 'answerInput' | 'era' | 'timerSecond
             </div>
           ))}
         </RadioGroup>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ResetStatsCard() {
+  const [arming, setArming] = useState(false);
+  const [done, setDone] = useState(false);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-destructive">Reset stats & history</CardTitle>
+        <CardDescription>
+          Permanently deletes your local game history, episode records, and category stats. This
+          cannot be undone.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex items-center gap-3">
+        {!arming ? (
+          <Button variant="destructive" onClick={() => setArming(true)}>
+            Reset stats…
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                resetStats();
+                setArming(false);
+                setDone(true);
+              }}
+            >
+              Yes, delete everything
+            </Button>
+            <Button variant="ghost" onClick={() => setArming(false)}>
+              Cancel
+            </Button>
+          </>
+        )}
+        {done && <span className="text-sm text-muted-foreground">Stats cleared.</span>}
       </CardContent>
     </Card>
   );
@@ -142,6 +185,7 @@ export default function SettingsPage() {
           { value: false, label: 'Muted', description: 'Silence, for the office players.' },
         ]}
       />
+      <ResetStatsCard />
     </div>
   );
 }

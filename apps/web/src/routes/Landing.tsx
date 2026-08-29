@@ -24,9 +24,14 @@ export default function Landing() {
         The answer-and-question quiz classic — solo for now, AI opponents and voice answering on the
         way.
       </p>
-      <Button asChild size="lg" className="mt-8 px-10 text-lg font-black tracking-wider uppercase">
-        <Link to="/play">Play</Link>
-      </Button>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <Button asChild size="lg" className="px-10 text-lg font-black tracking-wider uppercase">
+          <Link to="/play">Play</Link>
+        </Button>
+        <Button asChild size="lg" variant="outline" className="text-lg font-bold">
+          <Link to="/episodes">Play an episode</Link>
+        </Button>
+      </div>
       <div className="mt-12 grid gap-4 text-left sm:grid-cols-3">
         {rules.map((rule) => (
           <Card key={rule.title}>

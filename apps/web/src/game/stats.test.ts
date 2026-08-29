@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Clue } from '../api';
-import { buildRecord, loadGames, recordGame, summarize } from './stats';
+import { buildRecord, loadGames, playedEpisodes, recordGame, resetStats, summarize } from './stats';
 import type { ClueResult } from './types';
 
 function makeResult(
@@ -96,5 +96,22 @@ describe('storage and summary', () => {
 
   it('returns null with no games', () => {
     expect(summarize([])).toBeNull();
+  });
+
+  it('records episode identity and finds played episodes', () => {
+    recordGame(buildRecord([makeResult({ correct: true, delta: 200 })], 200, '2003-09-08'));
+    recordGame(buildRecord([], 0));
+    const games = loadGames();
+    expect(games[1].mode).toBe('episode');
+    expect(games[0].mode).toBe('random');
+    const played = playedEpisodes(games);
+    expect(played.get('2003-09-08')?.score).toBe(200);
+    expect(played.size).toBe(1);
+  });
+
+  it('resetStats wipes history', () => {
+    recordGame(buildRecord([], 0));
+    resetStats();
+    expect(loadGames()).toEqual([]);
   });
 });

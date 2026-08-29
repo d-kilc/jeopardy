@@ -28,12 +28,14 @@ export default function Play() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
   const recordedRef = useRef(false);
+  const episodeDate = searchParams.get('date');
   const seed = searchParams.get('seed');
 
-  // Every game gets a seed in the URL, so any board is shareable by link.
+  // Random games get a seed in the URL, so any board is shareable by link.
+  // Episode games are identified by date instead.
   useEffect(() => {
-    if (!seed) setSearchParams({ seed: newSeed() }, { replace: true });
-  }, [seed, setSearchParams]);
+    if (!seed && !episodeDate) setSearchParams({ seed: newSeed() }, { replace: true });
+  }, [seed, episodeDate, setSearchParams]);
 
   function startNewGame() {
     setSearchParams({ seed: newSeed() }, { replace: true });
@@ -46,32 +48,32 @@ export default function Play() {
   useEffect(() => {
     if (state.phase !== 'summary' || recordedRef.current) return;
     recordedRef.current = true;
-    recordGame(buildRecord(state.review, state.score));
-  }, [state.phase, state.review, state.score]);
+    recordGame(buildRecord(state.review, state.score, episodeDate));
+  }, [state.phase, state.review, state.score, episodeDate]);
 
   useEffect(() => {
-    if (state.phase !== 'loading' || !seed) return;
+    if (state.phase !== 'loading' || (!seed && !episodeDate)) return;
     let cancelled = false;
     api
-      .board(state.round, { era: settings.era, seed })
+      .board(state.round, episodeDate ? { date: episodeDate } : { era: settings.era, seed: seed! })
       .then((board) => !cancelled && dispatch({ type: 'boardLoaded', board }))
       .catch((e: Error) => !cancelled && dispatch({ type: 'loadFailed', message: e.message }));
     return () => {
       cancelled = true;
     };
-  }, [state.phase, state.round, seed, settings.era]);
+  }, [state.phase, state.round, seed, episodeDate, settings.era]);
 
   useEffect(() => {
     if (state.phase !== 'loadingFinal') return;
     let cancelled = false;
     api
-      .final(seed ?? undefined)
+      .final(episodeDate ? { date: episodeDate } : { seed: seed ?? undefined })
       .then((final) => !cancelled && dispatch({ type: 'finalLoaded', final }))
       .catch((e: Error) => !cancelled && dispatch({ type: 'loadFailed', message: e.message }));
     return () => {
       cancelled = true;
     };
-  }, [state.phase, seed]);
+  }, [state.phase, seed, episodeDate]);
 
   function closeClueAndRefocus() {
     dispatch({ type: 'clueClosed' });
@@ -120,6 +122,7 @@ export default function Play() {
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <span className="text-sm font-bold tracking-wide uppercase opacity-80">
             {roundLabel(state.phase, state.round)}
+            {episodeDate && ` · Episode of ${episodeDate}`}
           </span>
           {inGame && (
             <div className="flex items-center gap-4" aria-live="polite">
