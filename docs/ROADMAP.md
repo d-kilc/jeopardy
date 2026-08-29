@@ -47,6 +47,9 @@ synthesized sound effects with a mute setting.
   History starts in local storage (extending the Phase 2 stats store) and moves server-side
   with accounts (Phase 6).
 - **Stats reset**: a settings action to wipe local stats/history (confirm-before-delete).
+- **Question-phrasing strictness**: a setting to require responses phrased as questions
+  ("What is…", "Who are…"), like the show. Today's lenient behavior — framing accepted but
+  optional — remains the default.
 
 ## 📋 Phase 3 — AI opponents
 
