@@ -45,6 +45,31 @@ Open http://localhost:5173. API docs live at http://localhost:8000/docs.
 
 CI (GitHub Actions) runs the same checks on every push/PR — see `.github/workflows/ci.yml`.
 
+## Releases
+
+Releases are automated by [release-please](https://github.com/googleapis/release-please)
+(`.github/workflows/release-please.yml`), driven by conventional commit messages:
+
+1. Work lands on `main` via squash-merged PRs with conventional titles (`feat: …`, `fix: …`).
+2. After each merge, release-please updates (or opens) a standing **release PR** that
+   accumulates the changelog and the next version, computed from commit prefixes:
+   - only `fix:` → patch (0.1.0 → 0.1.1)
+   - any `feat:` → minor (0.1.0 → 0.2.0)
+   - `feat!:` / `BREAKING CHANGE:` → major (pre-1.0: minor)
+   - only `chore:` / `ci:` / `docs:` / `refactor:` / `test:` → no release, excluded from changelog
+3. **Merging the release PR is the release.** release-please tags `vX.Y.Z`, publishes the
+   GitHub Release with the changelog as notes, and commits the `CHANGELOG.md` + version bump.
+   Merge it whenever you want to ship; it accumulates until then.
+
+Notes:
+
+- CI doesn't run on the release PR (GitHub blocks workflows triggered by the Actions bot).
+  It only touches the changelog and version, so it's safe to merge on sight.
+- `CHANGELOG.md` is machine-generated and excluded from Prettier.
+- To force a specific version, merge a commit whose body has a `Release-As: x.y.z` footer.
+- Releases are currently tag + notes only; a deploy pipeline hangs off the tag in Phase 6
+  (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+
 ## Where things are headed
 
 The product plan lives in [docs/ROADMAP.md](docs/ROADMAP.md); the itemized work queue in
