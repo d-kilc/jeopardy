@@ -21,4 +21,11 @@ export default tseslint.config(
       globals: globals.browser,
     },
   },
+  {
+    // shadcn-generated components export cva variants alongside components.
+    files: ['src/components/ui/**'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 );
