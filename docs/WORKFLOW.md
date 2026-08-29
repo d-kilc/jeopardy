@@ -16,12 +16,12 @@ squashing keeps `main` history one conventional commit per PR, which is what dri
 
 Commit messages (and PR titles) follow [Conventional Commits](https://www.conventionalcommits.org):
 
-| Prefix | Use for | Release effect |
-| --- | --- | --- |
-| `feat:` | New user-facing functionality | Minor version bump |
-| `fix:` | Bug fixes | Patch version bump |
-| `feat!:` / `BREAKING CHANGE:` | Breaking changes | Major version bump |
-| `chore:` `ci:` `docs:` `refactor:` `test:` | Everything else | No bump, excluded from changelog |
+| Prefix                                     | Use for                       | Release effect                   |
+| ------------------------------------------ | ----------------------------- | -------------------------------- |
+| `feat:`                                    | New user-facing functionality | Minor version bump               |
+| `fix:`                                     | Bug fixes                     | Patch version bump               |
+| `feat!:` / `BREAKING CHANGE:`              | Breaking changes              | Major version bump               |
+| `chore:` `ci:` `docs:` `refactor:` `test:` | Everything else               | No bump, excluded from changelog |
 
 ## Releases
 
