@@ -37,6 +37,15 @@ describe('routes', () => {
     expect(await screen.findByText(/couldn’t load the game/i)).toBeInTheDocument();
   });
 
+  it('shows the stats empty state with no games', () => {
+    renderAt('/stats');
+    expect(screen.getByText(/no games on the books/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /play your first game/i })).toHaveAttribute(
+      'href',
+      '/play',
+    );
+  });
+
   it('shows a themed 404 for unknown paths', () => {
     renderAt('/nope');
     expect(screen.getByText(/\$404/)).toBeInTheDocument();
