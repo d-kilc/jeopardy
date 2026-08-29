@@ -69,9 +69,9 @@ navigation, and a real-device verification pass. (Epic details in the backlog.)
   opponent wagering strategy; cost control via per-board caching.
 - The settings "Versus AI opponents" option flips on here.
 
-## 📋 Phase 4 — Voice & audio
+## 📋 Phase 4 — Voice, audio & the AI host
 
-**Goal: play it like the show — hear it and speak it.**
+**Goal: play it like the show — hear it, speak to it, and be hosted by it.**
 
 - **AI clue read-aloud** _(independently shippable, can land before voice input)_: clues read
   aloud on reveal — Web Speech synthesis first (zero infra), upgradeable to a cloud TTS voice
@@ -79,6 +79,15 @@ navigation, and a real-device verification pass. (Epic details in the backlog.)
   finishes, like the show.
 - **Voice answering**: push-to-talk via Web Speech API, server-side Whisper fallback; feeds
   the same normalize→judge pipeline as typing. The settings "Voice" option flips on here.
+- **AI host banter** _(the read-aloud voice grows a personality)_: the host reacts and
+  banters the way Alex Trebek or Ken Jennings would — acknowledging streaks and comebacks
+  ("you're on a roll"), reacting to bold Daily Double wagers, adding a dry aside on a
+  near-miss, opening categories with a quip, closing the game with a sign-off. LLM-generated
+  (Claude API) with a host persona, spoken through the same TTS pipeline and muted by the
+  same toggle. Deliberately part of this epic rather than its own: banter is the same voice
+  pipeline plus the LLM infrastructure Phase 3's opponents already introduce — but it's
+  scoped as its own backlog rows so it ships incrementally (canned lines first, generative
+  later).
 
 ## 📋 Phase 5 — Mobile (React Native)
 

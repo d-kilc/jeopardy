@@ -110,7 +110,11 @@ prefixes). Remaining:
 | P3  | M    | Personas + wagering strategies  |                                                                                                                                                  |
 | P3  | S    | API cost budget + caching layer |                                                                                                                                                  |
 
-## Epic: Voice & audio (Phase 4)
+## Epic: Voice, audio & the AI host (Phase 4)
+
+The "AI host" arc: a voice that reads clues (v1), sounds good (v2), then hosts with
+personality — Trebek/Jennings-style banter. Banter deliberately lives here, not in its own
+epic: it reuses this epic's TTS pipeline plus the LLM plumbing Phase 3 introduces.
 
 | Pri | Size | Item                         | Notes / acceptance criteria                                                                                                                                                                                                   |
 | --- | ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
