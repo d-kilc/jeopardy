@@ -94,9 +94,11 @@ Robust, current documentation is an explicit priority for this project.
   so the future Postgres swap stays contained.
 - **Never send `correct_response` to the client** except from the check-answer endpoint after
   a guess. Judging is server-side only.
-- Answer judging (`matching.py`): normalization + variant expansion + a three-guard max score
-  (ratio / token_sort_ratio / token-subset), threshold 90. Any judging surprise becomes a
-  test case; threshold or rule changes must keep the whole matching test suite green.
+- Answer judging (`matching.py` + `numbers.py`): normalization + variant expansion + digit/
+  ordinal/initialism forms + a three-guard max score (ratio / token_sort_ratio /
+  token-subset), threshold 90. **Any judging surprise becomes a row in
+  `apps/api/tests/golden_judgments.py`** — that file is the judge's contract; threshold or
+  rule changes must keep every entry green.
 - Ingest changes (`scripts/ingest_data.py`, `cleaning.py`) require re-running
   `pnpm data:ingest` locally and sanity-checking the printed sample row.
 

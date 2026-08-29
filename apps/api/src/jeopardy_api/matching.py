@@ -19,6 +19,8 @@ import unicodedata
 
 from rapidfuzz import fuzz
 
+from jeopardy_api.numbers import digitize, strip_ordinal_suffix
+
 # "What is …", "Who are …", etc. — contestants may phrase their response as a
 # question; we strip that framing before comparing.
 _QUESTION_FRAMING = re.compile(
@@ -42,6 +44,8 @@ def normalize(text: str) -> str:
     text = text.lower().strip()
     text = _QUESTION_FRAMING.sub("", text)
     text = text.replace("&", " and ")
+    # Thousands separators: "1,492" -> "1492" (before commas become spaces).
+    text = re.sub(r"(?<=\d),(?=\d)", "", text)
     text = _PUNCTUATION.sub(" ", text)
     text = _WHITESPACE.sub(" ", text).strip()
     text = _LEADING_ARTICLE.sub("", text)
@@ -99,26 +103,59 @@ def _subset_score(guess: str, variant: str) -> float:
     return 100.0 if coverage >= 0.5 else 0.0
 
 
+def _collapse_initials(text: str) -> str:
+    """ "f d r" -> "fdr" (periods in "F.D.R." became spaces in normalization)."""
+    tokens = text.split()
+    if len(tokens) >= 2 and all(len(token) == 1 for token in tokens):
+        return "".join(tokens)
+    return text
+
+
+def _initialism(text: str) -> str | None:
+    """Initial letters of a multi-word answer: "franklin d roosevelt" -> "fdr"."""
+    tokens = text.split()
+    if len(tokens) < 2:
+        return None
+    return "".join(token[0] for token in tokens)
+
+
+def _compare(guess: str, variant: str) -> float:
+    if guess == variant:
+        return 100.0
+    # Initialisms: "FDR" (or "F.D.R.") for "Franklin D. Roosevelt".
+    if _collapse_initials(guess) == _initialism(variant):
+        return 100.0
+    return max(
+        # ratio forgives typos ("Lincon"); token_sort_ratio forgives word
+        # order ("Lincoln, Abraham"); the subset rule accepts partial
+        # answers ("Lincoln"). Each guard is strict on its own axis, so
+        # taking the max stays safe against near-misses like "Austria"
+        # for "Australia" (87.5 on every measure).
+        fuzz.ratio(guess, variant),
+        fuzz.token_sort_ratio(guess, variant),
+        _subset_score(guess, variant),
+    )
+
+
 def score(guess: str, canonical: str) -> float:
     """Best similarity score (0-100) of the guess against any acceptable variant."""
     normalized_guess = normalize(guess)
     if not normalized_guess:
         return 0.0
+    # Digit form catches "fourteen ninety-two" vs "1492" and "first" vs "1st";
+    # ordinal suffixes are stripped so "1st" also meets "first" at "1".
+    guess_forms = {
+        normalized_guess,
+        strip_ordinal_suffix(digitize(normalized_guess)),
+    }
     best = 0.0
     for variant in acceptable_answers(canonical):
-        if normalized_guess == variant:
-            return 100.0
-        best = max(
-            best,
-            # ratio forgives typos ("Lincon"); token_sort_ratio forgives word
-            # order ("Lincoln, Abraham"); the subset rule accepts partial
-            # answers ("Lincoln"). Each guard is strict on its own axis, so
-            # taking the max stays safe against near-misses like "Austria"
-            # for "Australia" (87.5 on every measure).
-            fuzz.ratio(normalized_guess, variant),
-            fuzz.token_sort_ratio(normalized_guess, variant),
-            _subset_score(normalized_guess, variant),
-        )
+        variant_forms = {variant, strip_ordinal_suffix(digitize(variant))}
+        for guess_form in guess_forms:
+            for variant_form in variant_forms:
+                best = max(best, _compare(guess_form, variant_form))
+                if best >= 100.0:
+                    return best
     return best
 
 
