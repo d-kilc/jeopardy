@@ -1,5 +1,6 @@
 :root {
   --jeopardy-blue: #060ce9;
+  --board-blue: #0508a8;
   --jeopardy-gold: #ffcc00;
   font-family:
     'Helvetica Neue',
@@ -17,21 +18,237 @@ body {
   color: #fff;
 }
 
+button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  border-radius: 4px;
+  padding: 0.5rem 1.25rem;
+  background: var(--jeopardy-gold);
+  color: #000;
+  font-weight: 700;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .app {
-  max-width: 60rem;
+  max-width: 70rem;
   margin: 0 auto;
-  padding: 3rem 1.5rem;
-  text-align: center;
+  padding: 1.5rem;
+}
+
+.app__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 
 h1 {
   color: var(--jeopardy-gold);
-  font-size: 3.5rem;
+  font-size: 2.5rem;
   letter-spacing: 0.05em;
-  text-shadow: 3px 3px 0 #000;
+  text-shadow: 2px 2px 0 #000;
   text-transform: uppercase;
+  margin: 0.5rem 0;
+}
+
+.app__score {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--jeopardy-gold);
+  text-shadow: 1px 1px 0 #000;
+}
+
+.app__end {
+  font-size: 0.9rem;
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  font-weight: 400;
+}
+
+.status {
+  text-align: center;
+  font-size: 1.2rem;
+  margin-top: 3rem;
 }
 
 .status--error {
-  color: #ff8080;
+  color: #ff9d9d;
+}
+
+/* Board */
+
+.board {
+  display: grid;
+  gap: 6px;
+  margin-top: 1rem;
+}
+
+.board__category,
+.board__cell {
+  background: var(--board-blue);
+  border: 2px solid #000;
+  min-height: 4.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.4rem;
+}
+
+.board__category {
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.board__clue {
+  color: var(--jeopardy-gold);
+  font-size: 1.6rem;
+  font-weight: 800;
+  text-shadow: 2px 2px 0 #000;
+  border-radius: 0;
+}
+
+.board__clue:not(:disabled):hover {
+  background: #1a1fd6;
+}
+
+.board__clue:disabled {
+  opacity: 1;
+  color: transparent;
+  text-shadow: none;
+}
+
+/* Clue modal */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.clue {
+  background: var(--board-blue);
+  border: 4px solid #000;
+  border-radius: 8px;
+  max-width: 42rem;
+  width: 100%;
+  padding: 2rem;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.clue__meta {
+  color: var(--jeopardy-gold);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 0;
+}
+
+.clue__text {
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  font-weight: 600;
+  text-shadow: 1px 1px 0 #000;
+  line-height: 1.4;
+}
+
+.clue__form {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.clue__form input {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  border: none;
+  min-width: 16rem;
+  flex: 1;
+}
+
+.clue__pass {
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  font-weight: 400;
+}
+
+.clue__feedback {
+  font-size: 1.15rem;
+}
+
+.clue__right {
+  color: #8aff9e;
+  font-weight: 700;
+}
+
+.clue__wrong {
+  color: #ff9d9d;
+  font-weight: 700;
+}
+
+/* Summary */
+
+.summary {
+  text-align: center;
+  margin-top: 2rem;
+}
+
+.summary h2 {
+  color: var(--jeopardy-gold);
+  font-size: 2rem;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.summary__list {
+  list-style: none;
+  padding: 0;
+  margin: 2rem auto 0;
+  max-width: 50rem;
+  text-align: left;
+}
+
+.summary__list li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.summary__meta {
+  font-weight: 700;
+  color: var(--jeopardy-gold);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.summary__clue {
+  opacity: 0.85;
+}
+
+.summary__right > span:last-child {
+  color: #8aff9e;
+}
+
+.summary__wrong > span:last-child {
+  color: #ff9d9d;
 }

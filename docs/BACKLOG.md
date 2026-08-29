@@ -9,10 +9,6 @@ decision.
 
 | Pri | Size | Item                        | Notes / acceptance criteria                                                                                                                                                                      |
 | --- | ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P0  | M    | Board screen                | Fetch `/api/board`, render 6×5 grid of values with category headers; clicking opens the clue. Used clues grey out.                                                                               |
-| P0  | M    | Clue screen + answer input  | Modal/route showing clue text, text input, submit & pass buttons. Submit calls `/api/check-answer`; show correct/incorrect, the canonical response, and score delta.                             |
-| P0  | S    | Score tracking              | Running score in header; +value correct, −value incorrect, 0 on pass.                                                                                                                            |
-| P0  | M    | Game state machine          | One source of truth for phase (board → clue → answered → round-end → final → summary). Reducer + context is enough; no server state in MVP.                                                      |
 | P1  | M    | Round progression           | Single → Double (values double, new board) → Final. Round ends when board exhausted (or "end round" button — nobody finishes 30 clues every time).                                               |
 | P1  | M    | Final Jeopardy              | Category reveal → wager (0..max(score, round max)) → clue → answer → resolution.                                                                                                                 |
 | P1  | M    | Daily Doubles               | Backend marks 1 (round 1) / 2 (round 2) clues per board as DD; wager UI before clue reveal; true daily double allowed. Board endpoint must not reveal which clue it is.                          |
