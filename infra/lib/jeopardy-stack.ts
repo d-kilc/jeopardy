@@ -30,11 +30,12 @@ export class JeopardyStack extends cdk.Stack {
       platform: ecrAssets.Platform.LINUX_AMD64,
     });
 
-    // Hard cost ceiling: one instance, ever. Flood traffic degrades service
-    // instead of scaling the bill (~$15/mo worst case). Raise deliberately.
+    // Hard cost ceiling: two instances, ever (the construct requires
+    // max > min). Flood traffic degrades service instead of scaling the
+    // bill (~$30/mo worst case). Raise deliberately.
     const autoScaling = new apprunner.AutoScalingConfiguration(this, 'ApiAutoScaling', {
       minSize: 1,
-      maxSize: 1,
+      maxSize: 2,
       maxConcurrency: 100,
     });
 
@@ -121,8 +122,11 @@ export class JeopardyStack extends cdk.Stack {
           'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
         },
         StringLike: {
-          // Releases deploy from tag pushes; allow main for manual re-runs.
+          // The deploy job uses `environment: production`, which makes the
+          // OIDC sub claim environment-based; ref-based subs cover any
+          // future jobs without an environment.
           'token.actions.githubusercontent.com:sub': [
+            `repo:${GITHUB_REPO}:environment:production`,
             `repo:${GITHUB_REPO}:ref:refs/tags/v*`,
             `repo:${GITHUB_REPO}:ref:refs/heads/main`,
           ],
