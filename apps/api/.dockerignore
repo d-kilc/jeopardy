@@ -1,6 +1,10 @@
+# Patterns match from the context root, so nested dirs need `**/` — without it
+# a stray local __pycache__ changes the CDK asset hash and churns the image
+# (local vs CI computed different hashes until this was fixed).
 .venv/
 data/
-__pycache__/
+**/__pycache__/
+**/*.pyc
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
