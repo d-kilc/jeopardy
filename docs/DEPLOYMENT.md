@@ -90,9 +90,10 @@ make it worth its cost (ADR 0002).
 
 The site is public (auth arrives invite-only in v0.5.0). Cost exposure is bounded:
 
-- **App Runner is capped at one instance** (min=max=1) — the hard cost ceiling is ~$15/mo
-  even under sustained flood; excess traffic degrades service instead of scaling the bill.
-  Raising the cap is a deliberate one-line stack change.
+- **App Runner is capped at two instances** (min 1, max 2 — the construct requires
+  max > min) — the hard cost ceiling is ~$30/mo even under sustained flood; excess traffic
+  degrades service instead of scaling the bill. Raising the cap is a deliberate one-line
+  stack change.
 - **All API traffic must come through CloudFront**: CloudFront injects `x-origin-verify`
   on `/api/*` and the API rejects requests without it (except `/api/health`, which App
   Runner's own health checks hit directly). The direct App Runner URL is not a front door.
