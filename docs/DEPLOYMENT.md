@@ -61,8 +61,10 @@ cd infra && pnpm exec cdk deploy    # build+push image, upload web, provision, i
 1. PRs run CI (lint/typecheck/test/build) — `.github/workflows/ci.yml`.
 2. Merging to `main` updates release-please's release PR.
 3. Merging the release PR tags `vX.Y.Z` and publishes the GitHub Release.
-4. The deploy workflow (`.github/workflows/deploy.yml`) runs on `v*` tags: it assumes
-   `jeopardy-github-deploy` via OIDC, builds the web bundle, and runs `cdk deploy`.
+4. The deploy workflow (`.github/workflows/deploy.yml`) runs on `v*` tags (plus manual
+   `workflow_dispatch`): it assumes `jeopardy-github-deploy` via OIDC, builds the web
+   bundle, and runs `cdk deploy` — which builds/pushes the image, uploads the web build,
+   and invalidates CloudFront. Deploys are serialized by a concurrency group.
 
 There is a single production environment; staging arrives in v0.5.0 when schema migrations
 make it worth its cost (ADR 0002).

@@ -1,0 +1,38 @@
+name: Deploy
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: # manual re-run from main when needed
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # OIDC → assume the deploy role; no stored AWS keys
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to AWS (cdk deploy)
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build web bundle
+        run: pnpm --filter @jeopardy/web build
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::654691200725:role/jeopardy-github-deploy
+          aws-region: us-east-1
+      - name: Deploy stack (image build+push, web upload, invalidation)
+        working-directory: infra
+        run: pnpm exec cdk deploy --require-approval never
