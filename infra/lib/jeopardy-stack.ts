@@ -18,6 +18,9 @@ const ALERT_EMAIL = 'dkilcullen25@gmail.com';
 // Injected by CloudFront on /api/* and required by the API (see above).
 const ORIGIN_SECRET = 'jpdy-cf-9c1f4e7a2b8d4d51';
 const GITHUB_REPO = 'd-kilc/jeopardy';
+// GitHub's OIDC sub claim embeds immutable ids (owner@id/repo@id) — verified
+// empirically from a token; ids are rename-proof, so pinning them is stricter.
+const GITHUB_REPO_IMMUTABLE = 'd-kilc@59614787/jeopardy@1350839168';
 const MONTHLY_BUDGET_USD = 30;
 
 export class JeopardyStack extends cdk.Stack {
@@ -126,6 +129,11 @@ export class JeopardyStack extends cdk.Stack {
           // OIDC sub claim environment-based; ref-based subs cover any
           // future jobs without an environment.
           'token.actions.githubusercontent.com:sub': [
+            // Both sub formats: immutable-id (what GitHub sends today,
+            // verified via a decoded token) and plain (in case of revert).
+            `repo:${GITHUB_REPO_IMMUTABLE}:environment:production`,
+            `repo:${GITHUB_REPO_IMMUTABLE}:ref:refs/tags/v*`,
+            `repo:${GITHUB_REPO_IMMUTABLE}:ref:refs/heads/main`,
             `repo:${GITHUB_REPO}:environment:production`,
             `repo:${GITHUB_REPO}:ref:refs/tags/v*`,
             `repo:${GITHUB_REPO}:ref:refs/heads/main`,
