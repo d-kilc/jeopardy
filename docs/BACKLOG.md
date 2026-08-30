@@ -180,20 +180,19 @@ shape from both the current web app and the Phase 5 RN port — same backend, ne
 
 Four tracks; sequencing within the epic is roughly top to bottom.
 
-### Infrastructure & deploy (v0.4.0 — in progress)
+### Infrastructure & deploy (v0.4.0)
 
-Decided in [ADR 0002](adr/0002-deployment-architecture.md): CDK (TypeScript), S3+CloudFront
-with `/api/*` proxied to App Runner (one domain, no CORS), the SQLite DB baked into the API
-image (no RDS until accounts), OIDC-authenticated CD on release tags, staging deferred to
-v0.5.0. Shipped: the ADR and the API Dockerfile (verified locally: 507 MB image, all
-endpoints serving off the baked DB). Remaining:
+Shipped per [ADR 0002](adr/0002-deployment-architecture.md): the API Dockerfile (DB baked
+in), the CDK stack (S3+CloudFront with /api/* proxy, App Runner, GitHub OIDC deploy role,
+budget alert, uptime alarm), the release-tag deploy workflow, and the first production
+deploy — live at the CloudFront URL in [DEPLOYMENT.md](DEPLOYMENT.md). Remaining:
 
-| Pri | Size | Item                          | Notes / acceptance criteria                                                                                                               |
-| --- | ---- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | L    | CDK stacks + first deploy     | `infra/` package: S3/CloudFront (+ /api/* origin), ECR + App Runner, GitHub OIDC role, budget alert, uptime alarm. Needs AWS credentials. |
-| P1  | M    | CD workflow                   | Release tag → build web to S3 + invalidate CloudFront; build/push image → App Runner deploy.                                              |
-| P1  | S    | Live smoke + real-device pass | Verify the hosted app end-to-end; run the mobile real-device verification against the live URL (closes that row).                         |
-| P3  | M    | Postgres migration            | SQLite → RDS Postgres when server-side writes begin (v0.5.0); alembic + portability tests first.                                          |
+| Pri | Size | Item               | Notes / acceptance criteria                                                                      |
+| --- | ---- | ------------------ | ------------------------------------------------------------------------------------------------ |
+| P1  | S    | CD dry run         | Verify the deploy workflow end-to-end by cutting the next release (first tag-triggered deploy).  |
+| P1  | S    | Real-device pass   | Run the mobile real-device verification against the live URL (closes that row).                  |
+| P3  | S    | Custom domain      | Route53 + ACM + domainNames on the distribution, when a domain is chosen.                        |
+| P3  | M    | Postgres migration | SQLite → RDS Postgres when server-side writes begin (v0.5.0); alembic + portability tests first. |
 
 ### Accounts
 

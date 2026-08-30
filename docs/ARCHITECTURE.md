@@ -91,5 +91,6 @@ CDK (TypeScript, `infra/`) provisions: S3 + CloudFront for the web build, with C
 proxying `/api/*` to App Runner running the API container — one domain, no CORS, mirroring
 the dev proxy. The container bakes the SQLite DB in at build time (`apps/api/Dockerfile`),
 so a deploy is immutable code + data and there is no database server until accounts (then:
-RDS Postgres). CD rides release tags via a GitHub OIDC role. Live multiplayer will later
-move the same image to Fargate (App Runner lacks WebSockets) — a planned exit.
+RDS Postgres). CD rides release tags via a GitHub OIDC role. Full topology, resource
+inventory, deploy mechanics, and operations runbook: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+Live multiplayer will later move the same image to Fargate (App Runner lacks WebSockets).

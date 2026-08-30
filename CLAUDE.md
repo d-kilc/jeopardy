@@ -5,10 +5,11 @@ practices, not suggestions — deviations should be deliberate and discussed.
 
 ## What this is
 
-A Jeopardy! game: React web app (`apps/web`) + FastAPI backend (`apps/api`) in a pnpm/uv
-monorepo. ~544k real clues in a local SQLite DB built by an ingest script. Product direction
-lives in `docs/ROADMAP.md`; the work queue in `docs/BACKLOG.md`; architecture and decision
-records in `docs/ARCHITECTURE.md` and `docs/adr/`.
+A Jeopardy! game: React web app (`apps/web`) + FastAPI backend (`apps/api`) + AWS CDK infra
+(`infra/`) in a pnpm/uv monorepo. ~544k real clues in a SQLite DB built by an ingest script
+(baked into the API container for deploys). Product direction lives in `docs/ROADMAP.md`;
+the work queue in `docs/BACKLOG.md`; architecture and decision records in
+`docs/ARCHITECTURE.md` and `docs/adr/`; hosting and operations in `docs/DEPLOYMENT.md`.
 
 ## Commands (run from the repo root)
 
@@ -106,6 +107,12 @@ Robust, current documentation is an explicit priority for this project.
   rule changes must keep every entry green.
 - Ingest changes (`scripts/ingest_data.py`, `cleaning.py`) require re-running
   `pnpm data:ingest` locally and sanity-checking the printed sample row.
+
+### Infra (`infra/`)
+
+- AWS CDK in TypeScript; `infra` typechecks as part of `pnpm check`. Deploys: see
+  `docs/DEPLOYMENT.md`. Never create AWS resources by hand — everything goes through the
+  stack, and stack changes ship like any other PR.
 
 ## Gotchas worth knowing
 

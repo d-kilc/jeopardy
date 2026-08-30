@@ -22,7 +22,8 @@ apps/
   api/    FastAPI + Python 3.12, managed by uv (pytest, ruff, mypy --strict)
           src/jeopardy_api/ (routers, db.py, matching.py, cleaning.py) · scripts/ingest_data.py
   mobile/ (planned) React Native / Expo
-docs/     Product roadmap, backlog, architecture notes, ADRs, workflow
+infra/    AWS CDK app (S3+CloudFront web, App Runner API) — see docs/DEPLOYMENT.md
+docs/     Product roadmap, backlog, architecture notes, ADRs, workflow, deployment
 CLAUDE.md Development standards (workflow, quality gates, documentation discipline)
 ```
 
