@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/d-kilc/jeopardy/compare/v0.3.0...v0.4.0) (2026-08-30)
+
+
+### Features
+
+* CDK infrastructure — web, API, CD role, and guardrails ([#34](https://github.com/d-kilc/jeopardy/issues/34)) ([c2e262c](https://github.com/d-kilc/jeopardy/commit/c2e262c9e48cbae0ebfe01dd100b40f9e8c8cd9b))
+* deployment ADR and self-contained API container image ([#31](https://github.com/d-kilc/jeopardy/issues/31)) ([d846c56](https://github.com/d-kilc/jeopardy/commit/d846c56febb2a120f6889368bfb88c4d3f04b68e))
+
 ## [0.3.0](https://github.com/d-kilc/jeopardy/compare/v0.2.0...v0.3.0) (2026-08-29)
 
 
