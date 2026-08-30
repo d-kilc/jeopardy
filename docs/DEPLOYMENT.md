@@ -46,6 +46,8 @@ CDK from `infra/` — there are no hand-created resources.
 Stack outputs after every deploy: `WebUrl` (the CloudFront URL — the app), `ApiDirectUrl`
 (App Runner's own URL, for debugging), `DeployRoleArn` (for the CD workflow).
 
+**Current production**: https://d10klp8tisxm5n.cloudfront.net (first deployed 2026-08-29).
+
 ## How deploys work
 
 **A deploy is one command** — CDK owns the whole artifact chain (image build/push, web
