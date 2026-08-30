@@ -86,6 +86,23 @@ make it worth its cost (ADR 0002).
 - **Deleting everything**: `cd infra && pnpm exec cdk destroy` (the web bucket
   auto-empties; ECR images and CloudWatch logs may leave residue worth checking).
 
+## Cost & abuse posture
+
+The site is public (auth arrives invite-only in v0.5.0). Cost exposure is bounded:
+
+- **App Runner is capped at one instance** (min=max=1) — the hard cost ceiling is ~$15/mo
+  even under sustained flood; excess traffic degrades service instead of scaling the bill.
+  Raising the cap is a deliberate one-line stack change.
+- **All API traffic must come through CloudFront**: CloudFront injects `x-origin-verify`
+  on `/api/*` and the API rejects requests without it (except `/api/health`, which App
+  Runner's own health checks hit directly). The direct App Runner URL is not a front door.
+- **CloudFront spend can't be capped** (AWS limitation): a determined flood costs real
+  money (~$100/day scale), but Shield Standard (free) covers L3/4 DDoS, responses are tiny,
+  and the budget alert emails at $24. **WAF rate-limiting (~$6+/mo) is deliberately
+  deferred** until logs or bills show abuse — see backlog.
+- The serious cost risk arrives with LLM features (AI opponents/host); those ship behind
+  invite-only auth, never public.
+
 ## Known limits & planned migrations
 
 - **App Runner has no WebSockets** → live multiplayer (Phase 7) moves the same image to
