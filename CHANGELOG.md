@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/d-kilc/jeopardy/compare/v0.4.0...v0.5.0) (2026-08-30)
+
+
+### Features
+
+* cost hardening and release-triggered deploys ([#35](https://github.com/d-kilc/jeopardy/issues/35)) ([de15dde](https://github.com/d-kilc/jeopardy/commit/de15dde9d5e8a9b9d3ec01b343c0f21f4633e359))
+
+
+### Bug Fixes
+
+* match GitHub's immutable-id OIDC subject format ([#38](https://github.com/d-kilc/jeopardy/issues/38)) ([ebe06c7](https://github.com/d-kilc/jeopardy/commit/ebe06c7b2b3a18ee20d6140ee69456e407f55a51))
+* OIDC trust for environment-based subject; autoscaling cap of 2 ([#37](https://github.com/d-kilc/jeopardy/issues/37)) ([10d8153](https://github.com/d-kilc/jeopardy/commit/10d8153a969cfc121a2b5db3982be5c7b543383b))
+
 ## [0.4.0](https://github.com/d-kilc/jeopardy/compare/v0.3.0...v0.4.0) (2026-08-30)
 
 
