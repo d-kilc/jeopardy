@@ -180,14 +180,20 @@ shape from both the current web app and the Phase 5 RN port — same backend, ne
 
 Four tracks; sequencing within the epic is roughly top to bottom.
 
-### Infrastructure & deploy
+### Infrastructure & deploy (v0.4.0 — in progress)
 
-| Pri | Size | Item                       | Notes / acceptance criteria                                                                                                                 |
-| --- | ---- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| P3  | S    | IaC tooling decision (ADR) | CDK vs. Terraform; whichever is chosen, all infra lives in-repo from the first resource.                                                    |
-| P3  | L    | Core deploy                | Web build → S3 + CloudFront; API containerized (Dockerfile) → App Runner or ECS Fargate; staging + production environments; secrets in SSM. |
-| P3  | M    | Postgres migration         | SQLite → RDS Postgres. All SQL is already routed through `db.py`; add a migration tool (alembic) and portability tests before the switch.   |
-| P3  | M    | CD workflow                | Deploy triggered by release tags — extends the existing release-please flow (merge release PR → tag → deploy staging → manual gate → prod). |
+Decided in [ADR 0002](adr/0002-deployment-architecture.md): CDK (TypeScript), S3+CloudFront
+with `/api/*` proxied to App Runner (one domain, no CORS), the SQLite DB baked into the API
+image (no RDS until accounts), OIDC-authenticated CD on release tags, staging deferred to
+v0.5.0. Shipped: the ADR and the API Dockerfile (verified locally: 507 MB image, all
+endpoints serving off the baked DB). Remaining:
+
+| Pri | Size | Item                          | Notes / acceptance criteria                                                                                                               |
+| --- | ---- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | L    | CDK stacks + first deploy     | `infra/` package: S3/CloudFront (+ /api/* origin), ECR + App Runner, GitHub OIDC role, budget alert, uptime alarm. Needs AWS credentials. |
+| P1  | M    | CD workflow                   | Release tag → build web to S3 + invalidate CloudFront; build/push image → App Runner deploy.                                              |
+| P1  | S    | Live smoke + real-device pass | Verify the hosted app end-to-end; run the mobile real-device verification against the live URL (closes that row).                         |
+| P3  | M    | Postgres migration            | SQLite → RDS Postgres when server-side writes begin (v0.5.0); alembic + portability tests first.                                          |
 
 ### Accounts
 
