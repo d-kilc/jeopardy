@@ -85,8 +85,11 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
 Game state lives in the client for now (single player, nothing to cheat but yourself).
 When AI opponents/multiplayer arrive, state moves server-side into a game-session model.
 
-## Deployment trajectory
+## Deployment (ADR 0002)
 
-Local-only now → GitHub Actions CI (in place) → AWS later: likely S3+CloudFront for the web
-build, ECS Fargate or App Runner for the API, RDS Postgres replacing SQLite, and a CD workflow
-appended to the existing CI file. Decisions get recorded as ADRs in `docs/adr/`.
+CDK (TypeScript, `infra/`) provisions: S3 + CloudFront for the web build, with CloudFront
+proxying `/api/*` to App Runner running the API container — one domain, no CORS, mirroring
+the dev proxy. The container bakes the SQLite DB in at build time (`apps/api/Dockerfile`),
+so a deploy is immutable code + data and there is no database server until accounts (then:
+RDS Postgres). CD rides release tags via a GitHub OIDC role. Live multiplayer will later
+move the same image to Fargate (App Runner lacks WebSockets) — a planned exit.
