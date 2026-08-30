@@ -7,11 +7,19 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # dispatch the deploy workflow on release
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v5
+        id: release
         with:
           release-type: node
+      # Tags created with GITHUB_TOKEN don't trigger workflows (recursion
+      # prevention), so dispatch the deploy explicitly when a release is cut.
+      - if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo ${{ github.repository }} --ref ${{ steps.release.outputs.tag_name }}

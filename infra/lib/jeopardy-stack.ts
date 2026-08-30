@@ -15,6 +15,8 @@ import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import type { Construct } from 'constructs';
 
 const ALERT_EMAIL = 'dkilcullen25@gmail.com';
+// Injected by CloudFront on /api/* and required by the API (see above).
+const ORIGIN_SECRET = 'jpdy-cf-9c1f4e7a2b8d4d51';
 const GITHUB_REPO = 'd-kilc/jeopardy';
 const MONTHLY_BUDGET_USD = 30;
 
@@ -28,11 +30,28 @@ export class JeopardyStack extends cdk.Stack {
       platform: ecrAssets.Platform.LINUX_AMD64,
     });
 
+    // Hard cost ceiling: one instance, ever. Flood traffic degrades service
+    // instead of scaling the bill (~$15/mo worst case). Raise deliberately.
+    const autoScaling = new apprunner.AutoScalingConfiguration(this, 'ApiAutoScaling', {
+      minSize: 1,
+      maxSize: 1,
+      maxConcurrency: 100,
+    });
+
     const api = new apprunner.Service(this, 'Api', {
       source: apprunner.Source.fromAsset({
         asset: image,
-        imageConfiguration: { port: 8000 },
+        imageConfiguration: {
+          port: 8000,
+          environmentVariables: {
+            // Requests must arrive via CloudFront (which injects this header);
+            // the direct App Runner URL rejects. Not a credential — just forces
+            // all traffic through the front door. Repo is private.
+            CLOUDFRONT_SECRET: ORIGIN_SECRET,
+          },
+        },
       }),
+      autoScalingConfiguration: autoScaling,
       cpu: apprunner.Cpu.QUARTER_VCPU,
       memory: apprunner.Memory.HALF_GB,
       healthCheck: apprunner.HealthCheck.http({
@@ -60,7 +79,9 @@ export class JeopardyStack extends cdk.Stack {
       },
       additionalBehaviors: {
         '/api/*': {
-          origin: new origins.HttpOrigin(api.serviceUrl),
+          origin: new origins.HttpOrigin(api.serviceUrl, {
+            customHeaders: { 'x-origin-verify': ORIGIN_SECRET },
+          }),
           viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,

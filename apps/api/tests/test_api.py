@@ -191,3 +191,13 @@ def test_missing_database_returns_503(monkeypatch: pytest.MonkeyPatch, tmp_path:
     with TestClient(app) as test_client:
         response = test_client.get("/api/board")
     assert response.status_code == 503
+
+
+def test_cloudfront_origin_guard(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CLOUDFRONT_SECRET", "sekrit")
+    # Without the header: rejected (except health).
+    assert client.get("/api/seasons").status_code == 403
+    assert client.get("/api/health").status_code == 200
+    # With the header: allowed.
+    ok = client.get("/api/seasons", headers={"x-origin-verify": "sekrit"})
+    assert ok.status_code == 200
