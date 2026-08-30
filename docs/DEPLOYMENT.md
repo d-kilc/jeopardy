@@ -1,0 +1,92 @@
+# Deployment
+
+How the app is hosted, how deploys happen, and how to operate it. Decisions behind this
+design: [ADR 0002](adr/0002-deployment-architecture.md). Everything below is provisioned by
+CDK from `infra/` — there are no hand-created resources.
+
+## Topology
+
+```
+                        ┌────────────────────────────────────────────┐
+  Browser ──────────────▶  CloudFront distribution (one domain, TLS) │
+                        └──────────────┬──────────────┬──────────────┘
+                            default    │              │  /api/*
+                            behavior   ▼              ▼  (no caching)
+                        ┌──────────────────┐   ┌─────────────────────┐
+                        │ S3 bucket (web)  │   │ App Runner service   │
+                        │ private, OAC     │   │ FastAPI container    │
+                        │ Vite build       │   │ + clues.db baked in  │
+                        └──────────────────┘   └─────────────────────┘
+```
+
+- **One domain, zero CORS**: CloudFront serves the static web build and proxies `/api/*` to
+  App Runner — exactly mirroring the Vite dev proxy, so the frontend has no
+  environment-specific configuration at all.
+- **The API image is self-contained**: `apps/api/Dockerfile` bakes the SQLite clue DB in at
+  build time (the data layer runs the ingest and stays cached unless ingest code changes).
+  A deploy is immutable code + data; there is no database server. This holds until accounts
+  (v0.5.0) introduce server-side writes → RDS Postgres.
+- **SPA routing**: missing S3 keys surface as 403 (Origin Access Control, no ListBucket) and
+  CloudFront rewrites 403 → `/index.html` so deep links like `/episodes` work. 404 is
+  deliberately **not** mapped — the API's JSON 404s must pass through untouched.
+
+## Resources (all in `infra/lib/jeopardy-stack.ts`, region us-east-1)
+
+| Resource                                             | Purpose               | Notes                                                                                                                                         |
+| ---------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DockerImageAsset` (ECR)                             | The API image         | Built during `cdk deploy`; linux/amd64                                                                                                        |
+| App Runner service                                   | Runs the API          | 0.25 vCPU / 0.5 GB; health check `GET /api/health`; auto-deploy off (CD controls rollout)                                                     |
+| S3 bucket                                            | Web build             | Private; BLOCK_ALL public access; OAC-only reads; auto-deleted with the stack                                                                 |
+| CloudFront distribution                              | Entry point           | Default → S3 (cached); `/api/*` → App Runner (uncached, all methods, host header rewritten)                                                   |
+| `BucketDeployment`                                   | Ships `apps/web/dist` | Runs inside `cdk deploy`; invalidates CloudFront                                                                                              |
+| GitHub OIDC provider + `jeopardy-github-deploy` role | CD auth               | Assumable only by this repo's workflows on `v*` tags or `main`; no stored AWS keys. The role's only power is assuming the CDK bootstrap roles |
+| Budget (`jeopardy-monthly`)                          | Cost guardrail        | Emails at 80% of $30/month                                                                                                                    |
+| Route53 health check + CloudWatch alarm + SNS        | Uptime guardrail      | Probes `/api/health` through CloudFront every 30s; 3 failures → email                                                                         |
+
+Stack outputs after every deploy: `WebUrl` (the CloudFront URL — the app), `ApiDirectUrl`
+(App Runner's own URL, for debugging), `DeployRoleArn` (for the CD workflow).
+
+## How deploys work
+
+**A deploy is one command** — CDK owns the whole artifact chain (image build/push, web
+upload, CloudFront invalidation):
+
+```bash
+pnpm --filter @jeopardy/web build   # produce apps/web/dist
+cd infra && pnpm exec cdk deploy    # build+push image, upload web, provision, invalidate
+```
+
+**CI/CD wiring** (the release pipeline):
+
+1. PRs run CI (lint/typecheck/test/build) — `.github/workflows/ci.yml`.
+2. Merging to `main` updates release-please's release PR.
+3. Merging the release PR tags `vX.Y.Z` and publishes the GitHub Release.
+4. The deploy workflow (`.github/workflows/deploy.yml`) runs on `v*` tags: it assumes
+   `jeopardy-github-deploy` via OIDC, builds the web bundle, and runs `cdk deploy`.
+
+There is a single production environment; staging arrives in v0.5.0 when schema migrations
+make it worth its cost (ADR 0002).
+
+## Operations
+
+- **Logs**: App Runner → CloudWatch Logs (application + service logs under the App Runner
+  service in the console). CloudFront/S3 access logging is off (enable if ever needed).
+- **Health**: `GET /api/health` returns `{status, clue_count}`; App Runner restarts
+  containers that fail it, and the Route53 check emails on 3 consecutive failures.
+- **Rollback**: redeploy the previous git tag (CD or locally). CloudFormation rolls back
+  automatically on failed deploys.
+- **Refreshing clue data**: rebuild the image — the ingest runs in the Docker build, so
+  `cdk deploy` after clearing the cached data layer (or any ingest-code change) refreshes.
+- **Cost**: ~$10–20/month expected — App Runner (~$5–15) dominates; CloudFront/S3/Route53
+  are cents at hobby traffic. The budget alert emails before it gets interesting.
+- **Deleting everything**: `cd infra && pnpm exec cdk destroy` (the web bucket
+  auto-empties; ECR images and CloudWatch logs may leave residue worth checking).
+
+## Known limits & planned migrations
+
+- **App Runner has no WebSockets** → live multiplayer (Phase 7) moves the same image to
+  ECS Fargate + ALB. Planned exit, not a surprise.
+- **SQLite-in-image is read-only** → accounts/durable stats (v0.5.0) bring RDS Postgres,
+  a migration tool, and a staging environment.
+- **No custom domain yet** — the CloudFront URL is the app. Adding one later is Route53 +
+  ACM + `domainNames` on the distribution, no restructuring.

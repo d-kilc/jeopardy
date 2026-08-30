@@ -25,3 +25,4 @@ apps/api/data/
 .DS_Store
 *.local
 .idea/
+cdk.out/

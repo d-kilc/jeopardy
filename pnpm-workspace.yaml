@@ -1,3 +1,4 @@
 packages:
   - apps/web
+  - infra
   # apps/mobile will join here when the React Native app lands
