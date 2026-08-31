@@ -60,11 +60,12 @@ Original goal statement follows.
 Phase 5 React Native app. Phone-first board layout, dialog/keyboard ergonomics, collapsed
 navigation, and a real-device verification pass. (Epic details in the backlog.)
 
-> **Sequencing note (2026-08-29):** deployment moves ahead of the AI phases. Phase 6's
-> infrastructure track (hosted web + API, no accounts yet) ships next as **v0.4.0**, then
-> accounts + durable stats (**v0.5.0**), and only then the AI phases — real users first,
-> expensive architecture after. Phase numbers below keep their names for continuity; the
-> milestone table in [BACKLOG.md](BACKLOG.md) is the order of execution.
+> **Sequencing note (updated 2026-08-30):** deployment moved ahead of the AI phases — real
+> users first, expensive architecture after. Phase 6's infrastructure track shipped as
+> **v0.4.0** (hosted web + API, no accounts yet) and was hardened in **v0.5.0** (cost caps,
+> origin guard, a working release→deploy CD chain). Accounts + durable stats are next as
+> **v0.6.0**, and only then the AI phases. Phase numbers below keep their names for
+> continuity; the milestone table in [BACKLOG.md](BACKLOG.md) is the order of execution.
 
 ## 📋 Phase 3 — AI opponents
 
@@ -106,17 +107,19 @@ navigation, and a real-device verification pass. (Epic details in the backlog.)
 - Extract shared TypeScript API client + game types into `packages/shared`.
 - Reuse the server-session model from Phase 3 so web and mobile are thin clients.
 
-## 📋 Phase 6 — Cloud & accounts (AWS)
+## 🚧 Phase 6 — Cloud & accounts (AWS) _(infrastructure track shipped v0.4.0–v0.5.0)_
 
 **Goal: a real deployed product with durable identity and data.**
 
 Fleshed out into four tracks (detailed rows in the backlog):
 
-- **Infrastructure & deploy**: IaC from the start (CDK or Terraform — decide via ADR);
-  web build to S3 + CloudFront; API containerized to App Runner or ECS Fargate; SQLite →
-  RDS Postgres (all SQL already routed through `db.py` to contain the swap); staging and
-  production environments; CD workflow triggered by release tags (extending the existing
-  release-please flow); secrets in SSM/Secrets Manager.
+- **Infrastructure & deploy** — ✅ shipped: CDK in TypeScript ([ADR 0002](adr/0002-deployment-architecture.md)),
+  web build to S3 + CloudFront, API containerized to App Runner, and a release-tag CD
+  workflow on GitHub OIDC ([ADR 0003](adr/0003-oidc-trust-policy-lockout.md) covers the
+  trust-policy lockout hazard). Still open: SQLite → RDS Postgres (all SQL already routed
+  through `db.py` to contain the swap), a staging environment, secrets in
+  SSM/Secrets Manager, and a custom domain — none needed until accounts introduce
+  server-side writes.
 - **Accounts**: authentication (Cognito hosted UI as the default candidate — revisit via
   ADR), profile records, settings sync (the versioned local settings store gains a server
   backend), sign-in from web and mobile. **Invite-only at launch**: signup is gated behind
