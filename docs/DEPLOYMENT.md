@@ -79,6 +79,26 @@ make it worth its cost (ADR 0002).
   containers that fail it, and the Route53 check emails on 3 consecutive failures.
 - **Rollback**: redeploy the previous git tag (CD or locally). CloudFormation rolls back
   automatically on failed deploys.
+- **CD is locked out of AWS**: if the deploy workflow fails at "Configure AWS credentials
+  (OIDC)" with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, the deploy role's
+  trust policy no longer matches the `sub` GitHub sends. CD cannot fix this itself — the
+  job that applies the trust policy is the job that needs it (ADR 0003). Recover with a
+  local deploy, which needs AWS credentials outside GitHub:
+
+  ```bash
+  git checkout main && git pull            # must contain the corrected trust policy
+  pnpm --filter @jeopardy/web build
+  cd infra && pnpm exec cdk deploy --require-approval never
+  # then confirm the live policy, and only then spend a CI run:
+  aws iam get-role --role-name jeopardy-github-deploy \
+    --query 'Role.AssumeRolePolicyDocument.Statement[0].Condition.StringLike'
+  ```
+
+  Wait for `UPDATE_COMPLETE` before re-running CD: a failed stack update rolls the trust
+  policy back with it. If `cdk deploy`'s progress bar kills your terminal, run it detached
+  with plain output — `nohup pnpm exec cdk deploy --require-approval never --ci --no-color
+--progress events > /tmp/deploy.log 2>&1 &`.
+
 - **Refreshing clue data**: rebuild the image — the ingest runs in the Docker build, so
   `cdk deploy` after clearing the cached data layer (or any ingest-code change) refreshes.
 - **Cost**: ~$10–20/month expected — App Runner (~$5–15) dominates; CloudFront/S3/Route53

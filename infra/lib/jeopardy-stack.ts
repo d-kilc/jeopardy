@@ -131,6 +131,8 @@ export class JeopardyStack extends cdk.Stack {
           'token.actions.githubusercontent.com:sub': [
             // Both sub formats: immutable-id (what GitHub sends today,
             // verified via a decoded token) and plain (in case of revert).
+            // Keep both — narrowing this list is what locked CD out of AWS on
+            // 2026-08-30, and only a local deploy can undo that (ADR 0003).
             `repo:${GITHUB_REPO_IMMUTABLE}:environment:production`,
             `repo:${GITHUB_REPO_IMMUTABLE}:ref:refs/tags/v*`,
             `repo:${GITHUB_REPO_IMMUTABLE}:ref:refs/heads/main`,
