@@ -39,9 +39,35 @@ export interface AnswerCheck {
   correct_response: string;
 }
 
+/** A signed-in caller who has not redeemed an invite (403). */
+export class NotInvitedError extends Error {}
+/** No valid token — the caller must sign in (401). */
+export class NotSignedInError extends Error {}
+/** Accounts are not provisioned on the server (503). */
+export class AccountsUnavailableError extends Error {}
+
+/**
+ * Supplies the current ID token. Registered by AuthProvider so this module
+ * doesn't import React state, and so tests can drive it directly.
+ *
+ * The app is private (ADR 0007): every clue endpoint requires a member, so
+ * these requests carry a token too — not just the account ones.
+ */
+let tokenProvider: (() => Promise<string | null>) | null = null;
+
+export function setTokenProvider(provider: (() => Promise<string | null>) | null): void {
+  tokenProvider = provider;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
+  const token = tokenProvider ? await tokenProvider() : null;
+  const response = await fetch(path, {
+    ...init,
+    headers: token ? { ...init?.headers, Authorization: `Bearer ${token}` } : init?.headers,
+  });
   if (!response.ok) {
+    if (response.status === 401) throw new NotSignedInError('Sign-in required');
+    if (response.status === 403) throw new NotInvitedError('This account needs an invite');
     const body = await response.json().catch(() => null);
     throw new Error(body?.detail ?? `Request failed: ${response.status}`);
   }
@@ -105,11 +131,6 @@ export interface RecordGameBody {
   categories: Record<string, { right: number; total: number }>;
   played_at?: string;
 }
-
-/** A signed-in caller who has not redeemed an invite (403). */
-export class NotInvitedError extends Error {}
-/** Accounts are not provisioned on the server (503). */
-export class AccountsUnavailableError extends Error {}
 
 async function authed<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {

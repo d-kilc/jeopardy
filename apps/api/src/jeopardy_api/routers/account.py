@@ -1,21 +1,22 @@
 """Account, invite, and game-history endpoints (ADRs 0004, 0005).
 
-Everything here needs both a verified identity and a database. When either is
-unconfigured the routes answer 503 rather than 500 — a half-provisioned
-deployment should say "accounts aren't available" while continuing to serve
-clues, which is the posture `auth.configured()` and `userdata.configured()`
-already take.
+Everything here needs a verified identity and a database. When either is
+unconfigured the routes answer 503 rather than 500, so a half-provisioned
+deployment says "accounts aren't available" instead of failing opaquely.
+
+Redeeming an invite is the one route that deliberately accepts an
+authenticated caller who is *not* yet a member — it is how someone becomes
+one. Everything else in the app requires membership (ADR 0007).
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from psycopg import Connection
+from fastapi import APIRouter, HTTPException, status
 
-from jeopardy_api import auth, userdata
+from jeopardy_api import userdata
+from jeopardy_api.deps import Caller, account_for
 from jeopardy_api.schemas import (
     AccountResponse,
     CategoryStrengthResponse,
@@ -27,61 +28,12 @@ from jeopardy_api.schemas import (
 
 router = APIRouter(prefix="/api", tags=["account"])
 
-UNAUTHENTICATED = HTTPException(
-    status_code=status.HTTP_401_UNAUTHORIZED,
-    detail="Not authenticated",
-    headers={"WWW-Authenticate": "Bearer"},
-)
-
-
-def identity(authorization: Annotated[str | None, Header()] = None) -> auth.Identity:
-    """Verify the bearer token and return who the caller is.
-
-    Every rejection is the same 401 with no detail: telling a caller *why* a
-    token failed tells an attacker which part of the forgery to fix.
-    """
-    config = auth.settings()
-    if config is None or not userdata.configured():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Accounts are not available",
-        )
-    try:
-        token = auth.bearer_token(authorization)
-        return auth.verify_token(
-            token,
-            issuer=config.issuer,
-            audience=config.client_id,
-            resolve_key=auth.default_resolver(config),
-        )
-    except auth.InvalidToken as exc:
-        raise UNAUTHENTICATED from exc
-
-
-Caller = Annotated[auth.Identity, Depends(identity)]
-
-
-def _account(conn: Connection[dict[str, Any]], caller: auth.Identity) -> userdata.User:
-    """The caller's account, or 403 if they have never redeemed an invite.
-
-    Holding a valid token is not membership: anyone with a Google account can
-    obtain one from the pool. The invite is what makes them a user, so an
-    account row is the authorization check (ADR 0005).
-    """
-    user = userdata.get_user_by_subject(conn, caller.subject)
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This account needs an invite",
-        )
-    return user
-
 
 @router.get("/me")
 def get_me(caller: Caller) -> AccountResponse:
     """The signed-in account. 403 until an invite is redeemed."""
     with userdata.connection() as conn:
-        user = _account(conn, caller)
+        user = account_for(conn, caller)
         # The identity provider owns email and name, so refresh them on read:
         # a Google profile change should not need a separate sync.
         refreshed = userdata.update_profile(conn, user.id, caller.email, caller.name) or user
@@ -118,7 +70,7 @@ def redeem_invite(body: RedeemInviteRequest, caller: Caller) -> AccountResponse:
 @router.get("/games")
 def list_games(caller: Caller, limit: int = 200) -> list[GameHistoryResponse]:
     with userdata.connection() as conn:
-        user = _account(conn, caller)
+        user = account_for(conn, caller)
         return [
             _game_response(game)
             for game in userdata.list_games(conn, user.id, limit=max(1, min(limit, 500)))
@@ -128,7 +80,7 @@ def list_games(caller: Caller, limit: int = 200) -> list[GameHistoryResponse]:
 @router.post("/games", status_code=status.HTTP_201_CREATED)
 def record_game(body: RecordGameRequest, caller: Caller) -> RecordedGameResponse:
     with userdata.connection() as conn:
-        user = _account(conn, caller)
+        user = account_for(conn, caller)
         game_id = userdata.record_game(
             conn,
             user.id,
@@ -151,7 +103,7 @@ def record_game(body: RecordGameRequest, caller: Caller) -> RecordedGameResponse
 def get_stats(caller: Caller) -> list[CategoryStrengthResponse]:
     """Per-category strength across every stored game."""
     with userdata.connection() as conn:
-        user = _account(conn, caller)
+        user = account_for(conn, caller)
         return [
             CategoryStrengthResponse(category=t.category, right=t.right, total=t.total)
             for t in userdata.category_strengths(conn, user.id)
@@ -162,7 +114,7 @@ def get_stats(caller: Caller) -> list[CategoryStrengthResponse]:
 def reset_history(caller: Caller) -> None:
     """Irreversible; the client confirms before calling this."""
     with userdata.connection() as conn:
-        user = _account(conn, caller)
+        user = account_for(conn, caller)
         userdata.delete_games(conn, user.id)
 
 
@@ -171,7 +123,7 @@ def delete_account(caller: Caller) -> None:
     """Delete the account and its history. The redeemed invite survives with a
     NULL redeemer, so it can never be handed out again."""
     with userdata.connection() as conn:
-        user = _account(conn, caller)
+        user = account_for(conn, caller)
         userdata.delete_user(conn, user.id)
 
 

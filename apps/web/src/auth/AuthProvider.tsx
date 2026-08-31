@@ -7,6 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { setTokenProvider } from '@/api';
 import { authorizeUrl, logoutUrl } from './config';
 import { challengeFor, createState, createVerifier, rememberHandshake } from './pkce';
 import * as tokens from './tokens';
@@ -79,6 +80,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null;
     }
   }, [stored]);
+
+  // The API client needs a token for every request now that the app is
+  // private (ADR 0007). Registering it here keeps api.ts free of React.
+  useEffect(() => {
+    setTokenProvider(getToken);
+    return () => setTokenProvider(null);
+  }, [getToken]);
 
   const value = useMemo<AuthState>(
     () => ({

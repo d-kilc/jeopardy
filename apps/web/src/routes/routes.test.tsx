@@ -18,10 +18,27 @@ function renderAt(path: string) {
   );
 }
 
+/** A token the app can read for display; the API is what verifies tokens. */
+function signIn() {
+  const payload = btoa(
+    JSON.stringify({ sub: 'google_1', email: 'player@example.com', name: 'A Player', exp: 1 }),
+  );
+  localStorage.setItem(
+    'jeopardy.auth.tokens.v1',
+    JSON.stringify({
+      idToken: `header.${payload}.signature`,
+      refreshToken: 'r',
+      expiresAt: Date.now() + 3_600_000,
+    }),
+  );
+}
+
 describe('routes', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
     localStorage.clear();
+    // The app is private (ADR 0007); these suites test the app behind the gate.
+    signIn();
   });
 
   it('renders the landing page with a Play CTA', async () => {

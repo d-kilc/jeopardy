@@ -3,9 +3,10 @@ from __future__ import annotations
 import random
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from jeopardy_api import db, matching
+from jeopardy_api.deps import member
 from jeopardy_api.schemas import (
     AnswerCheckRequest,
     AnswerCheckResponse,
@@ -17,7 +18,10 @@ from jeopardy_api.schemas import (
     SeasonInfo,
 )
 
-router = APIRouter(prefix="/api", tags=["game"])
+# The whole game is behind the invite gate (ADR 0007). Applying it at the
+# router means a new endpoint is private by default — forgetting to add a
+# dependency is the obvious way this would leak later.
+router = APIRouter(prefix="/api", tags=["game"], dependencies=[Depends(member)])
 
 
 def _require_db() -> None:

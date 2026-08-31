@@ -14,13 +14,18 @@ doesn't require Postgres.
 from __future__ import annotations
 
 import os
+import sqlite3
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from psycopg import Connection
 
-from jeopardy_api import userdata
+from jeopardy_api import auth, userdata
+from jeopardy_api.db import SCHEMA
+from jeopardy_api.main import app
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 
@@ -81,3 +86,86 @@ def conn(
         )
         yield connection
     userdata.reset_pool()
+
+
+# --- clue database ---------------------------------------------------------
+
+CLUES = [
+    # (round, value, category, clue_text, correct_response, air_date)
+    (1, 200, "PRESIDENTS", "He was the 16th U.S. president", "Abraham Lincoln", "2005-01-01"),
+    (1, 400, "PRESIDENTS", "First U.S. president", "George Washington", "2005-01-01"),
+    (1, 200, "SCIENCE", "Symbol Fe", "iron", "2005-01-01"),
+    (2, 800, "OPERA", "Composer of Aida", "Verdi", "2005-01-01"),
+    (
+        3,
+        None,
+        "WORLD RIVERS",
+        "River mentioned most often in the Bible",
+        "the Jordan",
+        "2001-01-01",
+    ),
+    (1, 100, "OLD TIMES", "A classic-era clue", "the answer", "1990-01-01"),
+    (1, 200, "OLD TIMES", "Another classic-era clue", "the answer", "1990-01-01"),
+]
+
+
+def season_of(air_date: str) -> int:
+    year, month = int(air_date[:4]), int(air_date[5:7])
+    return year - 1983 if month >= 9 else year - 1984
+
+
+@pytest.fixture
+def clue_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A throwaway SQLite clue database, pointed at by JEOPARDY_DB_PATH."""
+    db_file = tmp_path / "clues.db"
+    conn = sqlite3.connect(db_file)
+    conn.executescript(SCHEMA)
+    for round_, value, category, clue_text, response, air_date in CLUES:
+        conn.execute(
+            """INSERT INTO clues
+               (round, value, category, clue_text, correct_response, air_date, season,
+                daily_double_value)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                round_,
+                value,
+                category,
+                clue_text,
+                response,
+                air_date,
+                season_of(air_date),
+                # Mark the $400 PRESIDENTS clue as the episode's Daily Double.
+                1000 if clue_text == "First U.S. president" else None,
+            ),
+        )
+    conn.commit()
+    conn.close()
+    monkeypatch.setenv("JEOPARDY_DB_PATH", str(db_file))
+    return db_file
+
+
+# --- a fully wired API client ----------------------------------------------
+
+TEST_REGION = "us-east-1"
+TEST_USER_POOL_ID = "us-east-1_TESTPOOL"
+TEST_CLIENT_ID = "test-client-id"
+
+
+@pytest.fixture
+def api(
+    conn: Connection[dict[str, Any]],
+    clue_database: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[TestClient]:
+    """The real app against the test database, with only the JWKS lookup
+    stubbed — tokens are genuinely signed and genuinely verified, so the
+    invite gate is exercised rather than mocked past.
+    """
+    from .test_auth import resolve_key
+
+    monkeypatch.setenv("COGNITO_REGION", TEST_REGION)
+    monkeypatch.setenv("COGNITO_USER_POOL_ID", TEST_USER_POOL_ID)
+    monkeypatch.setenv("COGNITO_CLIENT_ID", TEST_CLIENT_ID)
+    monkeypatch.setattr(auth, "default_resolver", lambda config: resolve_key)
+    with TestClient(app) as client:
+        yield client

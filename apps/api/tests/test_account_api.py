@@ -8,7 +8,6 @@ uninvited-but-validly-signed token must both be refused by the real code path.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -17,27 +16,14 @@ from fastapi.testclient import TestClient
 from psycopg import Connection
 
 from jeopardy_api import auth, userdata
-from jeopardy_api.main import app
 
 from .conftest import requires_postgres
-from .test_auth import CLIENT_ID, REGION, USER_POOL_ID, make_token, resolve_key
+from .test_auth import REGION, make_token
 
 pytestmark = requires_postgres
 
 NOW = datetime(2026, 8, 30, 12, 0, tzinfo=UTC)
 SUBJECT = "google_115582"
-
-
-@pytest.fixture
-def api(conn: Connection[dict[str, Any]], monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """A client wired to the test database, with the pool's public key stubbed
-    in place of a JWKS fetch. Verification itself is untouched."""
-    monkeypatch.setenv("COGNITO_REGION", REGION)
-    monkeypatch.setenv("COGNITO_USER_POOL_ID", USER_POOL_ID)
-    monkeypatch.setenv("COGNITO_CLIENT_ID", CLIENT_ID)
-    monkeypatch.setattr(auth, "default_resolver", lambda config: resolve_key)
-    with TestClient(app) as client:
-        yield client
 
 
 def bearer(**kwargs: Any) -> dict[str, str]:

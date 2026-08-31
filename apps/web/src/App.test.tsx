@@ -19,6 +19,21 @@ function renderAt(path: string) {
   );
 }
 
+/** A token the app can read for display; the API is what verifies tokens. */
+function signIn() {
+  const payload = btoa(
+    JSON.stringify({ sub: 'google_1', email: 'player@example.com', name: 'A Player', exp: 1 }),
+  );
+  localStorage.setItem(
+    'jeopardy.auth.tokens.v1',
+    JSON.stringify({
+      idToken: `header.${payload}.signature`,
+      refreshToken: 'r',
+      expiresAt: Date.now() + 3_600_000,
+    }),
+  );
+}
+
 function makeClue(id: number, round: number, value: number, dailyDouble = false): Clue {
   return {
     id,
@@ -73,6 +88,9 @@ async function answerClue(user: ReturnType<typeof userEvent.setup>, guess: strin
 describe('App', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
+    localStorage.clear();
+    // The app is private (ADR 0007); this suite tests the game behind the gate.
+    signIn();
   });
 
   it('renders the round 1 board', async () => {
