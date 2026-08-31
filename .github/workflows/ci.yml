@@ -34,6 +34,27 @@ jobs:
     defaults:
       run:
         working-directory: apps/api
+    # User-data tests run against a real Postgres — with no ORM there is no
+    # model to diff against the schema, so executing the real SQL is what
+    # catches drift between userdata.py and the migrations (ADR 0004).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: jeopardy
+          POSTGRES_PASSWORD: jeopardy
+          POSTGRES_DB: jeopardy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jeopardy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://jeopardy:jeopardy@localhost:5432/jeopardy_test
+      # Turns a missing database into a failure instead of a silent skip.
+      REQUIRE_POSTGRES_TESTS: '1'
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7

@@ -96,8 +96,19 @@ Robust, current documentation is an explicit priority for this project.
 ### Backend (`apps/api`)
 
 - FastAPI + Pydantic schemas (`schemas.py`); Python 3.12 (pinned in `.python-version`).
-- **All SQL lives in `db.py`** — keep it portable (no SQLite-only features beyond `RANDOM()`)
-  so the future Postgres swap stays contained.
+- **Two stores, one rule: all SQL for a store lives in its module** ([ADR 0004](docs/adr/0004-user-data-storage.md)).
+  `db.py` owns clue reads (read-only SQLite, baked into the image, rebuilt by the ingest);
+  `userdata.py` owns accounts, invites, and game history (Postgres, must outlive deploys).
+  The clue DB is **not** migrating to Postgres — don't "finish the migration".
+- **No ORM.** Queries are hand-written in both modules; schema changes are Alembic
+  migrations (`apps/api/migrations/`) containing raw SQL. `--autogenerate` does not apply —
+  there is no model metadata to diff, and it would not produce the CHECK constraints the
+  schema relies on. Scaffold with `uv run alembic revision -m "..."`, then write the DDL.
+- **User-data tests run against a real Postgres** — with no ORM there is no model to diff
+  against the schema, so executing the real SQL is what catches drift. `docker compose up -d db`,
+  then `export TEST_DATABASE_URL=postgresql://jeopardy:jeopardy@localhost:55432/jeopardy_test`.
+  Without it those tests skip (clue-only work needs no database); CI sets
+  `REQUIRE_POSTGRES_TESTS=1` so a missing database fails instead of skipping silently.
 - **Never send `correct_response` to the client** except from the check-answer endpoint after
   a guess. Judging is server-side only.
 - Answer judging (`matching.py` + `numbers.py`): normalization + variant expansion + digit/
