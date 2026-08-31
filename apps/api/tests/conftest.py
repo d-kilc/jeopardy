@@ -71,6 +71,11 @@ def conn(
     monkeypatch.setenv("DATABASE_URL", migrated_database)
     userdata.reset_pool()
     with userdata.connection() as connection:
+        # Autocommit matters: API tests drive endpoints that open their *own*
+        # pooled connection. Holding this one in an open transaction would make
+        # the TRUNCATE's locks block those requests until the test timed out,
+        # and would hide setup rows from them.
+        connection.set_autocommit(True)
         connection.execute(
             "TRUNCATE game_categories, games, invites, users RESTART IDENTITY CASCADE"
         )

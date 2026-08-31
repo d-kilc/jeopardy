@@ -27,8 +27,17 @@ requirements are small and specific:
    a password. Cognito issues standard OIDC tokens.
 
 2. **The API validates JWTs against the pool's JWKS** (cached), and trusts nothing else.
-   Access tokens are bearer tokens on `/api/*`; the CloudFront origin guard stays as it is
-   and is unrelated to user identity.
+   The CloudFront origin guard stays as it is and is unrelated to user identity.
+
+   **Amended 2026-08-30 (during implementation): the bearer token is the _ID_ token, not
+   the access token.** Cognito's access token carries no email or name, so first sign-in
+   would need a second call to `/userInfo` purely to create a user row. The ID token
+   carries both, is signed by the same keys with the same guarantees, and client and API
+   are one trust domain here. Verification pins `token_use: "id"`, so an access token from
+   our own pool — which passes every other check, being signed by the same keys — is
+   rejected rather than quietly accepted as something it is not. Verification also pins
+   RS256: leaving algorithms open invites `alg: none` and the HS256 confusion attack, and
+   both are covered by tests that construct the forgery by hand.
 
 3. **We keep our own `users` table** keyed by the token's `sub`. Cognito owns
    authentication; the application owns the user record, invites, and everything joined to

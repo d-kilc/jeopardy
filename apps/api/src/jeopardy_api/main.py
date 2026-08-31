@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from jeopardy_api import db
-from jeopardy_api.routers import game
+from jeopardy_api.routers import account, game
 from jeopardy_api.schemas import HealthResponse
 
 app = FastAPI(title="Jeopardy API", version="0.1.0")
@@ -40,6 +40,7 @@ async def require_cloudfront(
 
 
 app.include_router(game.router)
+app.include_router(account.router)
 
 
 @app.get("/api/health")
