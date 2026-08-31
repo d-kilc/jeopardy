@@ -119,3 +119,33 @@ describe('joining', () => {
     );
   });
 });
+
+describe('the private-app gate', () => {
+  // The app is invite-only (ADR 0007): invite-gated registration would be
+  // pointless if the game were playable without signing in. This is
+  // convenience, not security — the API is what actually refuses.
+  it.each(['/', '/play', '/episodes', '/stats', '/settings'])(
+    'sends a signed-out visitor from %s to sign in',
+    async (path) => {
+      renderAt(path);
+      expect(
+        await screen.findByRole('button', { name: /sign in with google/i }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('lets a signed-in member through', async () => {
+    signedIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }),
+    );
+    renderAt('/stats');
+    expect(await screen.findByText(/no games on the books/i)).toBeInTheDocument();
+  });
+
+  it('keeps the join page reachable while signed out', async () => {
+    renderAt('/join');
+    expect(await screen.findByRole('button', { name: /sign in with google/i })).toBeInTheDocument();
+  });
+});

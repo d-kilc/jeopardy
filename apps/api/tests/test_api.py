@@ -1,65 +1,35 @@
-import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from jeopardy_api.db import SCHEMA
+from jeopardy_api.auth import Identity
+from jeopardy_api.deps import member
 from jeopardy_api.main import app
 
-CLUES = [
-    # (round, value, category, clue_text, correct_response, air_date)
-    (1, 200, "PRESIDENTS", "He was the 16th U.S. president", "Abraham Lincoln", "2005-01-01"),
-    (1, 400, "PRESIDENTS", "First U.S. president", "George Washington", "2005-01-01"),
-    (1, 200, "SCIENCE", "Symbol Fe", "iron", "2005-01-01"),
-    (2, 800, "OPERA", "Composer of Aida", "Verdi", "2005-01-01"),
-    (
-        3,
-        None,
-        "WORLD RIVERS",
-        "River mentioned most often in the Bible",
-        "the Jordan",
-        "2001-01-01",
-    ),
-    (1, 100, "OLD TIMES", "A classic-era clue", "the answer", "1990-01-01"),
-    (1, 200, "OLD TIMES", "Another classic-era clue", "the answer", "1990-01-01"),
-]
+from .conftest import CLUES
 
-
-def _season_of(air_date: str) -> int:
-    year, month = int(air_date[:4]), int(air_date[5:7])
-    return year - 1983 if month >= 9 else year - 1984
+TEST_MEMBER = Identity(subject="google_test", email="player@example.com", name="A Player")
 
 
 @pytest.fixture
-def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    db_file = tmp_path / "clues.db"
-    conn = sqlite3.connect(db_file)
-    conn.executescript(SCHEMA)
-    for round_, value, category, clue_text, response, air_date in CLUES:
-        conn.execute(
-            """INSERT INTO clues
-               (round, value, category, clue_text, correct_response, air_date, season,
-                daily_double_value)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                round_,
-                value,
-                category,
-                clue_text,
-                response,
-                air_date,
-                _season_of(air_date),
-                # Mark the $400 PRESIDENTS clue as the episode's Daily Double.
-                1000 if clue_text == "First U.S. president" else None,
-            ),
-        )
-    conn.commit()
-    conn.close()
-    monkeypatch.setenv("JEOPARDY_DB_PATH", str(db_file))
-    with TestClient(app) as test_client:
-        yield test_client
+def client(clue_database: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """A client for the clue endpoints with membership already granted.
+
+    The app is private (ADR 0007), so these routes now sit behind the invite
+    gate. Overriding the dependency keeps clue tests focused on clue logic and
+    free of Postgres; the gate itself is covered by test_private_app.py, which
+    exercises the real dependency.
+    """
+    app.dependency_overrides[member] = lambda: TEST_MEMBER
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        # Leaking an override would silently disable the gate for every test
+        # that runs afterwards.
+        app.dependency_overrides.pop(member, None)
 
 
 def test_health(client: TestClient) -> None:
