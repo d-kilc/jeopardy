@@ -57,7 +57,17 @@ telemetry + golden test set).
 
 ## API surface
 
-- `GET /api/health` — liveness + clue count
+**Everything except `/api/health` requires a signed-in member**
+([ADR 0007](adr/0007-private-app.md)). Two checks, applied by `deps.py`: the bearer token
+must verify against the Cognito pool's JWKS (`auth.py`), and the caller must have an
+account — which only redeeming an invite creates. A valid Google token is not membership.
+
+The gate is applied at the clue router rather than per-endpoint, so a new endpoint is
+private by default.
+
+- `GET /api/health` — liveness + clue count. **Unauthenticated by design**: App Runner's
+  container check and the Route53 probe hit it directly, so gating it takes the service
+  down.
 - `GET /api/board?round=1&era=modern&seed=abc` — random board: 6 categories × 5 clues
   (grouped by category + air date so difficulty ramps correctly), with one Daily Double in
   round 1 / two in round 2 (never the cheapest row). `era` filters by the 2001-11-26
@@ -73,6 +83,23 @@ telemetry + golden test set).
   game is 61 clues; unrevealed/media clues make many partial)
 - `POST /api/check-answer` — `{clue_id, guess}` → `{correct, score, correct_response}`
 
+Accounts, invites, and history (all require a verified token; only the first tolerates a
+non-member, since it is how you become one):
+
+- `POST /api/account` — redeem an invite. This is registration. Idempotent for an existing
+  account, so signing in twice never burns a second invite; a failed redemption deletes the
+  user it just created, so a bad code cannot leave an account that bypassed the gate.
+- `GET /api/me` — the account, refreshing email/name from the token on each read so a
+  changed Google profile lands without a separate sync. Never returns the auth subject.
+- `GET /api/games` / `POST /api/games` / `DELETE /api/games` — history: list, record, reset.
+- `GET /api/stats` — per-category strength aggregated across every game (one `GROUP BY`).
+- `DELETE /api/account` — deletes the account and its history. The redeemed invite survives
+  with a NULL redeemer, so it cannot be recycled by deleting and re-joining.
+
+Request schemas mirror the database CHECK constraints (episode games require an air date,
+random games must not carry one, `right <= total`), so a malformed body is a 422 rather
+than a 500 surfacing Postgres.
+
 Board responses never include `correct_response`. They do include the `daily_double` flag —
 an accepted single-player tradeoff, hidden once server-side sessions exist (Phase 3).
 
@@ -87,10 +114,23 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
 - **Game state**: one pure reducer (`game/reducer.ts`) drives the entire play flow
   (board → wager → clue → rounds → final → summary); components dispatch actions and stay
   presentation-focused. State is client-side until Phase 3's server sessions.
-- **Persistence**: two versioned localStorage stores — settings (`settings.tsx`, behind a
-  `SettingsProvider` context) and game history/stats (`game/stats.ts`, Coryat scoring and
-  category tallies). Both sanitize corrupt data to defaults and move server-side with
-  accounts (Phase 6).
+- **Auth** (`src/auth/`): authorization code + PKCE against the Cognito hosted UI.
+  `pkce.ts` generates a per-attempt verifier and state (sessionStorage, removed as read —
+  a leftover verifier is a replay opportunity); `AuthCallback` verifies the returned state
+  before exchanging anything, which is what stops a code injected by someone else being
+  redeemed here. `tokens.ts` owns storage and refresh; `AuthProvider` restores on load,
+  refreshes before expiry, and registers a token supplier with `api.ts` so every request
+  carries a bearer token. Tokens live in localStorage — the tradeoff (XSS becomes account
+  access for the life of the refresh token; a cookie-based BFF is the upgrade path) is
+  documented in `tokens.ts`.
+- **Route guard**: `RequireAuth` in `App.tsx` sends signed-out visitors to `/join`. This is
+  convenience, not security — `/api/board` is an HTTP endpoint, and the API is the boundary.
+- **Persistence**: settings stay in a versioned localStorage store (`settings.tsx`, behind
+  `SettingsProvider`), sanitizing corrupt data to defaults. **Game history is server-side**
+  (`game/history.ts` + `useHistory`); `game/stats.ts` keeps the pure summarizing helpers and
+  its localStorage store now holds only pre-accounts games awaiting import. The import
+  uploads oldest-first and clears local storage only after every upload succeeds — that
+  ordering is what makes it idempotent without risking data loss on a partial run.
 - **Styling**: Tailwind v4 with shadcn/ui (vendored in `components/ui/`); the Jeopardy
   palette is mapped onto the shadcn design tokens in `index.css`, with reduced-motion
   handling and the board/wager animations defined there too.
@@ -100,12 +140,31 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
 Game state lives in the client for now (single player, nothing to cheat but yourself).
 When AI opponents/multiplayer arrive, state moves server-side into a game-session model.
 
+## Authentication (`jeopardy_api/auth.py`, ADR 0005)
+
+Cognito federates to Google; the API verifies **ID tokens** locally against the pool's JWKS
+and never calls Cognito per request. ID rather than access tokens because Cognito's access
+token carries no email or name, which first sign-in needs to create a user row.
+
+Two pins carry the security, both covered by tests that build the forgery by hand:
+
+- **RS256 only** — an open algorithm list admits `alg: none` and HS256 confusion, where a
+  token signed with the _public_ key as an HMAC secret verifies.
+- **`token_use` must be `id`** — an access token from the same pool is signed by the same
+  keys and passes every other check, so this is the only thing separating them.
+
+Every rejection is the same opaque 401: saying which check failed tells an attacker which
+part of the forgery to fix.
+
 ## Deployment (ADR 0002)
 
 CDK (TypeScript, `infra/`) provisions: S3 + CloudFront for the web build, with CloudFront
 proxying `/api/*` to App Runner running the API container — one domain, no CORS, mirroring
 the dev proxy. The container bakes the SQLite DB in at build time (`apps/api/Dockerfile`),
-so a deploy is immutable code + data and there is no database server until accounts (then:
-RDS Postgres). CD rides release tags via a GitHub OIDC role. Full topology, resource
+so a clue deploy is immutable code + data. User data lives on managed Postgres outside AWS
+([ADR 0006](adr/0006-managed-postgres-off-aws.md)) — an App Runner VPC connector would route
+all egress through the VPC and cut the API off from Cognito's JWKS, and restoring that costs
+more than the budget allows. Identity is a Cognito user pool with Google federated in. CD
+rides release tags via a GitHub OIDC role. Full topology, resource
 inventory, deploy mechanics, and operations runbook: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
 Live multiplayer will later move the same image to Fargate (App Runner lacks WebSockets).

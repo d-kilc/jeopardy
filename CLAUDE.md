@@ -7,7 +7,9 @@ practices, not suggestions — deviations should be deliberate and discussed.
 
 A Jeopardy! game: React web app (`apps/web`) + FastAPI backend (`apps/api`) + AWS CDK infra
 (`infra/`) in a pnpm/uv monorepo. ~544k real clues in a SQLite DB built by an ingest script
-(baked into the API container for deploys). Product direction lives in `docs/ROADMAP.md`;
+(baked into the API container for deploys). **The app is private and invite-only**
+([ADR 0007](docs/adr/0007-private-app.md)) — every route but `/api/health` requires a
+signed-in member. Product direction lives in `docs/ROADMAP.md`;
 the work queue in `docs/BACKLOG.md`; architecture and decision records in
 `docs/ARCHITECTURE.md` and `docs/adr/`; hosting and operations in `docs/DEPLOYMENT.md`.
 
@@ -85,6 +87,13 @@ Robust, current documentation is an explicit priority for this project.
   board blue, `--primary` = gold). Use the tokens, not raw hex, in components.
 - Game state is a **pure reducer** (`src/game/reducer.ts`) — new game mechanics go through
   reducer actions with unit tests, not component-local state.
+- **Auth** lives in `src/auth/` (PKCE, token lifecycle, `AuthProvider`). Components ask for
+  `user`/`getToken`, never for raw tokens; `api.ts` gets its token through
+  `setTokenProvider` so it stays React-free. The `RequireAuth` guard is convenience — the
+  API is the security boundary, so never rely on a hidden route.
+- **Game history is server-side** (`game/history.ts`, `useHistory`). `game/stats.ts` keeps
+  the pure summarizing helpers; its localStorage store now only holds pre-accounts games
+  awaiting import. Don't add new writes to it.
 - User preferences go through the **versioned settings store** (`src/settings.tsx`,
   localStorage `jeopardy.settings`): add a field, a sanitizing fallback in `load()`, a
   Settings card, and tests. Never scatter one-off localStorage keys — stats live in
@@ -111,6 +120,15 @@ Robust, current documentation is an explicit priority for this project.
   `REQUIRE_POSTGRES_TESTS=1` so a missing database fails instead of skipping silently.
 - **Never send `correct_response` to the client** except from the check-answer endpoint after
   a guess. Judging is server-side only.
+- **New endpoints are private by default.** The clue router carries the `member` dependency
+  ([ADR 0007](docs/adr/0007-private-app.md)); add routes to a gated router rather than
+  remembering a decorator. The only unauthenticated route is `/api/health` (App Runner and
+  Route53 probe it) and the only member-optional one is invite redemption. A valid Google
+  token is _not_ membership — anyone can get one; only a redeemed invite creates an account.
+- **Auth changes need the attack tests.** `tests/test_auth.py` builds `alg: none` and HS256
+  confusion forgeries by hand (going around PyJWT's signing guard on purpose), and
+  `test_private_app.py` walks every route anonymously and with a valid-but-uninvited token.
+  Both must stay green; a new route belongs in that route list.
 - Answer judging (`matching.py` + `numbers.py`): normalization + variant expansion + digit/
   ordinal/initialism forms + a three-guard max score (ratio / token_sort_ratio /
   token-subset), threshold 90. **Any judging surprise becomes a row in

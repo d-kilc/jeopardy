@@ -4,7 +4,8 @@ import { api, type EpisodeInfo, type SeasonInfo } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { loadGames, playedEpisodes } from '@/game/stats';
+import { playedEpisodes } from '@/game/stats';
+import { useHistory } from '@/game/useHistory';
 import { formatMoney } from '@/game/types';
 
 export default function Episodes() {
@@ -12,7 +13,8 @@ export default function Episodes() {
   const [season, setSeason] = useState<number | null>(null);
   const [episodes, setEpisodes] = useState<EpisodeInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const played = playedEpisodes(loadGames());
+  const { games } = useHistory();
+  const played = playedEpisodes(games);
 
   useEffect(() => {
     api

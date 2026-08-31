@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useAuth } from '@/auth/AuthProvider';
+import { accountApi } from '@/api';
 import { resetStats } from '@/game/stats';
 import { useSettings, type Settings } from '@/settings';
 
@@ -73,15 +75,36 @@ function SettingCard<K extends 'gameMode' | 'answerInput' | 'era' | 'timerSecond
 }
 
 function ResetStatsCard() {
+  const { getToken } = useAuth();
   const [arming, setArming] = useState(false);
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  // The server is the source of truth for history (ADR 0004), so a failed
+  // server reset must not report success — the games are still there. Local
+  // legacy games are cleared either way so a reset doesn't leave old games
+  // waiting to be re-imported.
+  async function reset() {
+    setArming(false);
+    setFailed(false);
+    try {
+      const token = await getToken();
+      if (token) await accountApi.resetHistory(token);
+      setDone(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      resetStats();
+    }
+  }
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-destructive">Reset stats & history</CardTitle>
         <CardDescription>
-          Permanently deletes your local game history, episode records, and category stats. This
-          cannot be undone.
+          Permanently deletes your game history, episode records, and category stats from your
+          account and this device. This cannot be undone.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex items-center gap-3">
@@ -91,14 +114,7 @@ function ResetStatsCard() {
           </Button>
         ) : (
           <>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                resetStats();
-                setArming(false);
-                setDone(true);
-              }}
-            >
+            <Button variant="destructive" onClick={() => void reset()}>
               Yes, delete everything
             </Button>
             <Button variant="ghost" onClick={() => setArming(false)}>
@@ -107,6 +123,11 @@ function ResetStatsCard() {
           </>
         )}
         {done && <span className="text-sm text-muted-foreground">Stats cleared.</span>}
+        {failed && (
+          <span className="text-sm text-destructive" role="alert">
+            Could not clear your account history — nothing was deleted on the server.
+          </span>
+        )}
       </CardContent>
     </Card>
   );

@@ -101,6 +101,10 @@ make it worth its cost (ADR 0002).
 
 - **Refreshing clue data**: rebuild the image — the ingest runs in the Docker build, so
   `cdk deploy` after clearing the cached data layer (or any ingest-code change) refreshes.
+- **Inviting someone**: `cd apps/api && DATABASE_URL='...' uv run python scripts/manage_invites.py issue --note "for Alex"`.
+  Prints a code and a `/join?code=…` link. `list --open` shows unredeemed invites; `revoke`
+  deletes an unredeemed one. Redeemed invites are deliberately not revocable — the row is
+  the record of how someone got in, and removing it would let the code be reissued.
 - **Cost**: ~$10–20/month expected — App Runner (~$5–15) dominates; CloudFront/S3/Route53
   are cents at hobby traffic. The budget alert emails before it gets interesting.
 - **Deleting everything**: `cd infra && pnpm exec cdk destroy` (the web bucket
@@ -176,7 +180,9 @@ secret is still the generated placeholder, rather than pushing gibberish.
 
 ## Cost & abuse posture
 
-The site is public (auth arrives invite-only in v0.5.0). Cost exposure is bounded:
+The site is **private and invite-only** ([ADR 0007](adr/0007-private-app.md)) — every route
+but `/api/health` requires a signed-in member, which caps abuse to people you invited. Cost
+exposure is bounded regardless:
 
 - **App Runner is capped at two instances** (min 1, max 2 — the construct requires
   max > min) — the hard cost ceiling is ~$30/mo even under sustained flood; excess traffic

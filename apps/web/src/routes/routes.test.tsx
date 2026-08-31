@@ -57,9 +57,13 @@ describe('routes', () => {
     expect(await screen.findByText(/couldn’t load the game/i)).toBeInTheDocument();
   });
 
-  it('shows the stats empty state with no games', () => {
+  it('shows the stats empty state with no games', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve([]) }),
+    );
     renderAt('/stats');
-    expect(screen.getByText(/no games on the books/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no games on the books/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /play your first game/i })).toHaveAttribute(
       'href',
       '/play',
@@ -67,25 +71,26 @@ describe('routes', () => {
   });
 
   it('lists seasons and episodes with played marking', async () => {
-    localStorage.setItem(
-      'jeopardy.stats.v1',
-      JSON.stringify([
-        {
-          playedAt: '2026-01-01T00:00:00Z',
-          mode: 'episode',
-          episodeDate: '2003-09-08',
-          score: 1200,
-          coryat: 1000,
-          right: 3,
-          wrong: 1,
-          passed: 0,
-          categories: {},
-        },
-      ]),
-    );
+    // History is server-backed now (ADR 0004), so the played marking comes
+    // from /api/games rather than localStorage.
+    const playedGame = {
+      id: 1,
+      played_at: '2026-01-01T00:00:00Z',
+      mode: 'episode',
+      episode_date: '2003-09-08',
+      score: 1200,
+      coryat: 1000,
+      right: 3,
+      wrong: 1,
+      passed: 0,
+      categories: {},
+    };
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
+        if (String(url).includes('/api/games')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve([playedGame]) });
+        }
         const body = String(url).includes('/api/seasons')
           ? [
               {
@@ -118,12 +123,34 @@ describe('routes', () => {
 
   it('resets stats from settings behind a confirm', async () => {
     localStorage.setItem('jeopardy.stats.v1', '[{"score":1}]');
+    // History is server-side (ADR 0004), so the reset clears the account too.
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204, json: async () => null });
+    vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     renderAt('/settings');
     await user.click(screen.getByRole('button', { name: /reset stats…/i }));
     await user.click(screen.getByRole('button', { name: /yes, delete everything/i }));
+
+    expect(await screen.findByText(/stats cleared/i)).toBeInTheDocument();
     expect(localStorage.getItem('jeopardy.stats.v1')).toBeNull();
-    expect(screen.getByText(/stats cleared/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/games',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
+  it('does not claim success when the account reset fails', async () => {
+    // Reporting "cleared" while the server still holds the history would be a
+    // lie about a destructive action.
+    localStorage.setItem('jeopardy.stats.v1', '[{"score":1}]');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+    const user = userEvent.setup();
+    renderAt('/settings');
+    await user.click(screen.getByRole('button', { name: /reset stats…/i }));
+    await user.click(screen.getByRole('button', { name: /yes, delete everything/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/nothing was deleted/i);
+    expect(screen.queryByText(/stats cleared/i)).not.toBeInTheDocument();
   });
 
   it('shows a themed 404 for unknown paths', () => {
