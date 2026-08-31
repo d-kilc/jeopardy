@@ -220,9 +220,37 @@ export class JeopardyStack extends cdk.Stack {
       comment: 'Jeopardy! web + /api proxy',
     });
 
-    new s3deploy.BucketDeployment(this, 'WebDeployment', {
+    // Two deployments because index.html and the hashed assets need opposite
+    // caching, and getting this wrong ships stale code to people who have no
+    // way to know: a browser that cached index.html keeps loading the old
+    // asset hashes long after a deploy, and invalidating CloudFront does
+    // nothing about a copy already sitting in a phone.
+    //
+    // Assets are content-hashed by Vite, so a changed file is a *different*
+    // URL and the old one can be cached forever.
+    new s3deploy.BucketDeployment(this, 'WebAssets', {
       sources: [s3deploy.Source.asset('../apps/web/dist')],
       destinationBucket: webBucket,
+      exclude: ['index.html'],
+      cacheControl: [
+        s3deploy.CacheControl.setPublic(),
+        s3deploy.CacheControl.maxAge(cdk.Duration.days(365)),
+        s3deploy.CacheControl.immutable(),
+      ],
+      memoryLimit: 512,
+    });
+
+    // index.html is the file that names the current asset hashes, so it must
+    // be revalidated every time. `no-cache` still allows a cached copy — it
+    // just forces an ETag check first, which is one small conditional request.
+    new s3deploy.BucketDeployment(this, 'WebIndex', {
+      sources: [s3deploy.Source.asset('../apps/web/dist')],
+      destinationBucket: webBucket,
+      exclude: ['*'],
+      include: ['index.html'],
+      cacheControl: [s3deploy.CacheControl.noCache()],
+      // Don't delete the assets the other deployment just uploaded.
+      prune: false,
       distribution, // invalidates on deploy
       memoryLimit: 512,
     });

@@ -79,6 +79,13 @@ make it worth its cost (ADR 0002).
   containers that fail it, and the Route53 check emails on 3 consecutive failures.
 - **Rollback**: redeploy the previous git tag (CD or locally). CloudFormation rolls back
   automatically on failed deploys.
+- **Caching**: `index.html` is uploaded `no-cache` and the hashed assets
+  `max-age=31536000, immutable`. This is load-bearing, not tuning: `index.html` names the
+  current asset hashes, so a browser that caches it keeps loading the old bundle long after
+  a deploy — and invalidating CloudFront does nothing about a copy already on someone's
+  phone. A home-screen web app holds that cache especially stubbornly. If a client is
+  running stale code, check `curl -I` for `cache-control` on `/` before suspecting anything
+  else.
 - **CD is locked out of AWS**: if the deploy workflow fails at "Configure AWS credentials
   (OIDC)" with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, the deploy role's
   trust policy no longer matches the `sub` GitHub sends. CD cannot fix this itself — the
