@@ -140,8 +140,26 @@ Cognito's domain to exist before its client can be created.
    stack's `HostedUiDomain` output plus `/oauth2/idpresponse`, which is why this step
    comes after the first deploy. Scopes: `openid`, `email`, `profile`.
 
-5. **Store the Google client secret**, then wire the identity provider into the pool and
-   redeploy. Never paste it into the repo or a terminal that logs history.
+5. **Store the Google client secret**, then redeploy so Cognito picks it up. The client
+   _id_ is not a credential and lives in the stack; the secret never enters the repo:
+
+   ```bash
+   aws secretsmanager put-secret-value --secret-id jeopardy/google-client-secret \
+     --secret-string 'GOCSPX-...'
+   ```
+
+   The provider reads it through a CloudFormation dynamic reference, so the value is
+   resolved at deploy time and never appears in the template or in stack events.
+
+6. **Verify the hosted UI end to end** — visit the sign-in URL and complete a Google
+   round trip. Until step 5's redeploy, Cognito has the placeholder secret and Google
+   rejects the exchange with `invalid_client`:
+
+   ```
+   https://jeopardy-auth.auth.us-east-1.amazoncognito.com/login
+     ?client_id=<UserPoolClientId>&response_type=code
+     &scope=openid+email+profile&redirect_uri=<a configured callback URL>
+   ```
 
 Redeploys don't disturb any of this: the secret uses `generateSecretString`, so
 CloudFormation generates it once at create and leaves the value alone afterwards. A
