@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/d-kilc/jeopardy/compare/v0.5.0...v0.6.0) (2026-08-31)
+
+
+### Features
+
+* **api:** token verification and account endpoints ([#47](https://github.com/d-kilc/jeopardy/issues/47)) ([01216f2](https://github.com/d-kilc/jeopardy/commit/01216f26b8ce120fcd348549bff37c61c03f1fcb))
+* **api:** user-data store — accounts, invites, and game history ([#43](https://github.com/d-kilc/jeopardy/issues/43)) ([16a120d](https://github.com/d-kilc/jeopardy/commit/16a120d9c5e3e11bfaa7a4585d67a0d3c40ade91))
+* **infra:** Cognito user pool and the user-data secret ([#45](https://github.com/d-kilc/jeopardy/issues/45)) ([9cd2e66](https://github.com/d-kilc/jeopardy/commit/9cd2e66ba209c49c099050d7a2d48fe637c1b118))
+* **infra:** federate Google into the Cognito user pool ([#46](https://github.com/d-kilc/jeopardy/issues/46)) ([f2c31dc](https://github.com/d-kilc/jeopardy/commit/f2c31dce86268b0a4660a3b94101d6b37ccfab7a))
+* make the app private — no anonymous play ([#50](https://github.com/d-kilc/jeopardy/issues/50)) ([6cc4daa](https://github.com/d-kilc/jeopardy/commit/6cc4daa1da0416c9c922917aca6f7234c779a481))
+* server-backed history, invite tooling, and the v0.6.0 docs sweep ([#51](https://github.com/d-kilc/jeopardy/issues/51)) ([97feed6](https://github.com/d-kilc/jeopardy/commit/97feed68390cdd0dd53c78017e88ffae2c77bf4a))
+* **web:** Google sign-in and invite redemption ([#48](https://github.com/d-kilc/jeopardy/issues/48)) ([b16b35f](https://github.com/d-kilc/jeopardy/commit/b16b35f659110fbc656d128ae78cf603e458aa76))
+
+
+### Bug Fixes
+
+* **infra:** sync the Google client secret into Cognito on every deploy ([#49](https://github.com/d-kilc/jeopardy/issues/49)) ([63ae08d](https://github.com/d-kilc/jeopardy/commit/63ae08d0d9614b7eec1c7030f5a7ec001ca2d1d3))
+
 ## [0.5.0](https://github.com/d-kilc/jeopardy/compare/v0.4.0...v0.5.0) (2026-08-30)
 
 
