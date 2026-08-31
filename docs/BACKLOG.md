@@ -8,16 +8,17 @@ phase up, **P3** = someday. Sizes: S (<half day), M (a day or two), L (several d
 Each milestone maps epics to the release that ships them (release-please cuts the version
 when its release PR is merged). Mark a milestone released with its date and tag.
 
-| Milestone  | Contents                                                                                   | Status                     |
-| ---------- | ------------------------------------------------------------------------------------------ | -------------------------- |
-| **v0.1.0** | Foundation + single-player MVP core loop                                                   | ✅ released 2026-08-29     |
-| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                             | ✅ released 2026-08-29     |
-| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play | ✅ released 2026-08-29     |
-| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track) — live on CloudFront                    | ✅ released 2026-08-30     |
-| **v0.5.0** | Deployment hardening: cost caps, origin guard, working release→deploy CD chain             | ✅ released 2026-08-30     |
-| **v0.6.0** | Accounts (invite-only), the private-app gate, durable server-side stats/history            | 🔜 built, awaiting release |
-| **v0.7.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)  | 📋 planned                 |
-| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable              | 📋 planned                 |
+| Milestone  | Contents                                                                                                  | Status                     |
+| ---------- | --------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **v0.1.0** | Foundation + single-player MVP core loop                                                                  | ✅ released 2026-08-29     |
+| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                                            | ✅ released 2026-08-29     |
+| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play                | ✅ released 2026-08-29     |
+| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track) — live on CloudFront                                   | ✅ released 2026-08-30     |
+| **v0.5.0** | Deployment hardening: cost caps, origin guard, working release→deploy CD chain                            | ✅ released 2026-08-30     |
+| **v0.6.0** | Accounts (invite-only), the private-app gate, durable server-side stats/history                           | 🔜 built, awaiting release |
+| **v0.7.0** | Polish & insight: UI polish, richer stats, per-game score timeline, episode picker, operational hardening | 📋 next up                 |
+| **v0.8.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)                 | 📋 planned                 |
+| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable                             | 📋 planned                 |
 
 **Done discipline:** when an item ships, move it into its epic's "✅ Shipped" note (with
 enough detail that the epic reads as a record, not a mystery) and delete its row; update
@@ -68,10 +69,10 @@ per-episode scores, played-game history in the stats store (mode + episode ident
 episode games labeled in /stats), and a confirm-guarded local stats reset in Settings.
 Remaining:
 
-| Pri | Size | Item                     | Notes                                                                                  |
-| --- | ---- | ------------------------ | -------------------------------------------------------------------------------------- |
-| P2  | S    | Exclude replays in stats | Aggregate stats currently count replays; flag and exclude repeat plays of an episode.  |
-| P2  | S    | Episode search/jump      | The picker lists whole seasons (150-230 rows); add a jump-to-date input and/or search. |
+| Pri | Size | Item                     | Notes                                                                                 |
+| --- | ---- | ------------------------ | ------------------------------------------------------------------------------------- |
+| P2  | S    | Exclude replays in stats | Aggregate stats currently count replays; flag and exclude repeat plays of an episode. |
+| P2  | S    | Episode search/jump      | Superseded by the episode-picker rework in the Polish & insight epic (v0.7.0).        |
 
 ## Epic: Mobile web polish (prioritized)
 
@@ -96,9 +97,7 @@ matching ("FDR" for "Franklin D. Roosevelt"). Remaining:
 
 | Pri | Size | Item                                | Notes                                                                                                                                                                                                                                                                                                                |
 | --- | ---- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | S    | Golden judging test set             | A pytest data file of (guess, answer, expected) triples grown every time a judgment surprises us; threshold changes must keep it green.                                                                                                                                                                              |
 | P2  | S    | Require question phrasing (setting) | New settings toggle (default off, preserving today's lenient behavior): when on, a response must begin with interrogative framing ("what/who/where/when is/are/was/were…") or it is judged incorrect, like the show. Judge API gains a strictness flag; the clue modal surfaces why an unframed answer was rejected. |
-| P1  | S    | Numeric & date answers              | "1492" vs "fourteen ninety-two", "FDR" vs "Franklin D. Roosevelt" (initialisms), ordinals. Extend `matching.py` normalization.                                                                                                                                                                                       |
 | P2  | M    | "More specific" flow                | When guess matches a _part_ of a multi-part answer (surname of ambiguous family), re-prompt instead of judging wrong — the show does this.                                                                                                                                                                           |
 | P2  | S    | Judgment telemetry                  | Log (locally) every judgment with score; review borderline band (80–92) to tune threshold.                                                                                                                                                                                                                           |
 | P2  | M    | Semantic fallback (stretch)         | Embedding similarity for synonym cases token matching can't catch ("car" vs "automobile" when not annotated). Only if telemetry shows it matters.                                                                                                                                                                    |
@@ -116,6 +115,59 @@ prefixes). Remaining:
 | P2  | S    | Fixture dataset                     | A committed ~200-clue TSV so tests and e2e runs don't download 100 MB; ingest script accepts `--tsv`. |
 | P3  | S    | Dev container / setup doc hardening | Codify Node/uv versions (mise or .tool-versions) for contributor machines.                            |
 | P3  | S    | Bump GitHub Action versions         | checkout/setup-node/setup-uv emit Node 20 deprecation warnings; bump majors when convenient.          |
+
+## Epic: Polish & insight (v0.7.0)
+
+The game works and is private; this is the pass that makes it feel finished and makes your
+history worth looking at. Sequenced ahead of the AI phases deliberately — a polished small
+product beats a rough ambitious one, and two of the rows below protect data that cannot be
+recreated.
+
+### Operational (do first)
+
+| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                          |
+| --- | ---- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | S    | Database backups         | Confirm the managed provider's backup/retention settings ([ADR 0006](adr/0006-managed-postgres-off-aws.md)) and **test a restore**, then document both. The only item here whose downside is irreversible data loss. |
+| P1  | S    | Real-device verification | The oldest open row, now finally possible against the live URL: iOS Safari + Android Chrome, auditing autofocus and keyboard behaviour. Closes the mobile-web-polish epic.                                           |
+| P2  | S    | End-to-end smoke pass    | Sign in → play a clue → see it in stats, run against production after each release. Manual for now; the Playwright row in the quality epic is the automated version.                                                 |
+
+### Per-game history & the score timeline
+
+| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                                                                                                                             |
+| --- | ---- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | M    | Persist per-clue results | **Prerequisite for the timeline** — `games` stores aggregates only, so there is currently nothing to plot. New `game_clues` table (ordinal, clue id, round, value, correct/wrong/passed, delta, running total) written when a game is recorded, plus the Alembic migration and a `GET /api/games/{id}` detail endpoint. |
+| P1  | M    | Score timeline chart     | Line graph of balance through a game — every clue as a step, Daily Doubles and Final marked, wagers visible as the big swings. The single most interesting view of a game and the reason the row above exists.                                                                                                          |
+| P2  | S    | Game detail page         | A game in history opens to its timeline, per-category breakdown, and the clues you missed.                                                                                                                                                                                                                              |
+
+### Stats & the episode picker
+
+| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                          |
+| --- | ---- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2  | M    | Enhanced stats views     | Beyond four tiles: Coryat trend over time, accuracy by clue value (do you fall apart on the bottom row?), performance by round, and category strength with enough games to be meaningful.                            |
+| P2  | M    | Episode picker rework    | The current picker lists whole seasons (150–230 rows). A calendar view — month grid per season, played episodes marked, jump to a date — plus search. Replaces the "episode search/jump" row in the game-modes epic. |
+| P2  | S    | Exclude replays in stats | Aggregate stats still count replays of the same episode; flag and exclude repeat plays. Carried from the local-stats era.                                                                                            |
+
+### Feel & polish
+
+| Pri | Size | Item                   | Notes / acceptance criteria                                                                                                                                                                                            |
+| --- | ---- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2  | S    | Loading & empty states | Spinners and skeletons instead of "Loading…" text; consistent empty and error states across stats, episodes, and play. Respect `prefers-reduced-motion`.                                                               |
+| P2  | S    | 5-second timer preset  | Add 5s to the answer-timer options — the show's actual buzzer window, and a genuinely different game. Settings store already carries `timerSeconds`, so this is a preset plus a check that the UI reads at that speed. |
+| P2  | S    | General visual polish  | Owner-driven pass on spacing, type, and motion. Deliberately not specified here — taste, not acceptance criteria.                                                                                                      |
+
+### Ideas worth considering (unscheduled)
+
+Proposed during v0.7.0 planning; none committed. Each is small enough to slot in if it earns
+its place.
+
+| Pri | Size | Item                | Why it might be worth it                                                                                                                                                                                                                      |
+| --- | ---- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P3  | M    | Practice mode       | Re-drill the clues you got wrong, drawn from your own history. The app already stores every miss once per-clue results land, so this is mostly a new board source — and it is the feature that would actually make someone better.            |
+| P3  | S    | Streaks             | Days played in a row, and longest correct-answer run within a game. Cheap to compute from data already stored; the kind of thing that makes you play tomorrow.                                                                                |
+| P3  | M    | Daily challenge     | Already in the Phase 6 epic as a P3, but it changes character now that the app is private: the same seeded board for everyone each day, with a leaderboard among the handful of people you invited, is a much better shape than a public one. |
+| P3  | S    | Clue search         | Search the 544k-clue corpus by text or category. Trivial server-side (one indexed query), useful for building practice sets, and a nice way to explore the dataset.                                                                           |
+| P3  | S    | Keyboard-first play | Pick clues and submit answers without the mouse. Small, and it makes the game feel considerably faster to a regular player.                                                                                                                   |
+| P3  | S    | Accessibility audit | Screen-reader pass over the board and dialogs, focus order, and colour contrast against the Jeopardy palette. Partly handled (reduced motion, focus rings) but never audited end to end.                                                      |
 
 ## Epic: AI opponents (Phase 3)
 

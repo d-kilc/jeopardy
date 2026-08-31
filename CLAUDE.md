@@ -11,7 +11,7 @@ A Jeopardy! game: React web app (`apps/web`) + FastAPI backend (`apps/api`) + AW
 ([ADR 0007](docs/adr/0007-private-app.md)) — every route but `/api/health` requires a
 signed-in member. Product direction lives in `docs/ROADMAP.md`;
 the work queue in `docs/BACKLOG.md`; architecture and decision records in
-`docs/ARCHITECTURE.md` and `docs/adr/`; hosting and operations in `docs/DEPLOYMENT.md`.
+`docs/ARCHITECTURE.md` and `docs/adr/`; the database schema in `docs/DATA-MODEL.md`; hosting and operations in `docs/DEPLOYMENT.md`.
 
 ## Commands (run from the repo root)
 
@@ -64,6 +64,9 @@ Robust, current documentation is an explicit priority for this project.
   criteria) even when they won't be built soon.
 - Surprising or contested technical decisions become ADRs in `docs/adr/` (numbered, dated,
   with context/decision/consequences).
+- **Schema changes update [docs/DATA-MODEL.md](docs/DATA-MODEL.md) in the same PR** as the
+  migration — tables, columns, constraints, and the new Alembic head. A schema doc that
+  drifts is worse than none, because it gets believed.
 - **Keep every doc fresh, not just the backlog**: when shipping touches API surface, routes,
   stores, or commands, sweep the whole docs set — README (quickstart, scripts, "playable
   today"), ARCHITECTURE (API surface, frontend structure), WORKFLOW, and this file — in the

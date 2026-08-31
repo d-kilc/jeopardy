@@ -26,6 +26,9 @@ gitignored; every dev machine (and eventually the deploy pipeline) builds it fro
 
 ## User data (`jeopardy_api/userdata.py`)
 
+Table-by-table detail, constraints, and the procedure for changing the schema live in
+[DATA-MODEL.md](DATA-MODEL.md).
+
 Two stores with opposite lifecycles, deliberately kept apart ([ADR 0004](adr/0004-user-data-storage.md)):
 clues are read-only and disposable (rebuild from the dataset), user data is written constantly
 and cannot be recreated. `db.py` owns clue SQL, `userdata.py` owns accounts, invites, and game
