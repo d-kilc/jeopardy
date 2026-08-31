@@ -8,16 +8,16 @@ phase up, **P3** = someday. Sizes: S (<half day), M (a day or two), L (several d
 Each milestone maps epics to the release that ships them (release-please cuts the version
 when its release PR is merged). Mark a milestone released with its date and tag.
 
-| Milestone  | Contents                                                                                   | Status                            |
-| ---------- | ------------------------------------------------------------------------------------------ | --------------------------------- |
-| **v0.1.0** | Foundation + single-player MVP core loop                                                   | ✅ released 2026-08-29            |
-| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                             | ✅ released 2026-08-29            |
-| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play | 🔜 release PR open — merge to cut |
-| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track) — live on CloudFront                    | ✅ released 2026-08-30            |
-| **v0.5.0** | Deployment hardening: cost caps, origin guard, working release→deploy CD chain             | 🔜 release PR open                |
-| **v0.6.0** | Accounts (invite-only) + durable server-side stats/history                                 | 📋 next up                        |
-| **v0.7.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)  | 📋 planned                        |
-| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable              | 📋 planned                        |
+| Milestone  | Contents                                                                                   | Status                 |
+| ---------- | ------------------------------------------------------------------------------------------ | ---------------------- |
+| **v0.1.0** | Foundation + single-player MVP core loop                                                   | ✅ released 2026-08-29 |
+| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                             | ✅ released 2026-08-29 |
+| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play | ✅ released 2026-08-29 |
+| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track) — live on CloudFront                    | ✅ released 2026-08-30 |
+| **v0.5.0** | Deployment hardening: cost caps, origin guard, working release→deploy CD chain             | ✅ released 2026-08-30 |
+| **v0.6.0** | Accounts (invite-only) + durable server-side stats/history                                 | 📋 next up             |
+| **v0.7.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)  | 📋 planned             |
+| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable              | 📋 planned             |
 
 **Done discipline:** when an item ships, move it into its epic's "✅ Shipped" note (with
 enough detail that the epic reads as a record, not a mystery) and delete its row; update
@@ -181,14 +181,25 @@ shape from both the current web app and the Phase 5 RN port — same backend, ne
 
 Four tracks; sequencing within the epic is roughly top to bottom.
 
-### Infrastructure & deploy (v0.4.0)
+### Infrastructure & deploy (v0.4.0–v0.5.0)
 
-Shipped per [ADR 0002](adr/0002-deployment-architecture.md): the API Dockerfile (DB baked
-in), the CDK stack (S3+CloudFront with /api/* proxy, App Runner, GitHub OIDC deploy role,
-budget alert, uptime alarm), the deploy workflow (dispatched by release-please on each
-release, since GITHUB_TOKEN tags can't trigger workflows — verified end-to-end for
-v0.4.0), the first production deploy (live URL in [DEPLOYMENT.md](DEPLOYMENT.md)), and
-cost hardening (App Runner capped at 1 instance; CloudFront origin-secret guard).
+Shipped in **v0.4.0** per [ADR 0002](adr/0002-deployment-architecture.md): the API
+Dockerfile (DB baked in), the CDK stack (S3+CloudFront with /api/\* proxy, App Runner,
+GitHub OIDC deploy role, budget alert, uptime alarm), the deploy workflow (dispatched by
+release-please on each release, since GITHUB_TOKEN tags can't trigger workflows), and the
+first production deploy (live URL in [DEPLOYMENT.md](DEPLOYMENT.md)).
+
+Shipped in **v0.5.0**: cost hardening (App Runner capped at min 1 / max 2 instances — the
+construct requires max > min, so ~$30/mo is the ceiling; CloudFront origin-secret guard)
+and a genuinely working release→deploy CD chain. The last part took three attempts: the
+OIDC trust policy had to match the immutable-id `sub` GitHub actually sends
+(`repo:owner@id/repo@id:...`), and an intermediate deploy applied a policy that didn't,
+locking CD out of AWS for ~17h — recoverable only by a local `cdk deploy`. That hazard is
+now [ADR 0003](adr/0003-oidc-trust-policy-lockout.md) with a runbook in
+[DEPLOYMENT.md](DEPLOYMENT.md); v0.5.0 is deployed and verified green from the tag.
+Also fixed en route: `apps/api/.dockerignore` missed nested `__pycache__`, so local and CI
+computed different CDK asset hashes and every deploy churned the API image.
+
 Remaining:
 
 | Pri | Size | Item               | Notes / acceptance criteria                                                                      |
@@ -196,7 +207,7 @@ Remaining:
 | P1  | S    | Real-device pass   | Run the mobile real-device verification against the live URL (closes that row).                  |
 | P3  | S    | Custom domain      | Route53 + ACM + domainNames on the distribution, when a domain is chosen.                        |
 | P3  | S    | WAF rate limiting  | ~$6+/mo; add only if logs/bills show abuse (see DEPLOYMENT.md cost posture).                     |
-| P3  | M    | Postgres migration | SQLite → RDS Postgres when server-side writes begin (v0.5.0); alembic + portability tests first. |
+| P3  | M    | Postgres migration | SQLite → RDS Postgres when server-side writes begin (v0.6.0); alembic + portability tests first. |
 
 ### Accounts
 
