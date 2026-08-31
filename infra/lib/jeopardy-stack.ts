@@ -5,10 +5,12 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as cloudwatchActions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as ecrAssets from 'aws-cdk-lib/aws-ecr-assets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
@@ -22,12 +24,80 @@ const GITHUB_REPO = 'd-kilc/jeopardy';
 // empirically from a token; ids are rename-proof, so pinning them is stricter.
 const GITHUB_REPO_IMMUTABLE = 'd-kilc@59614787/jeopardy@1350839168';
 const MONTHLY_BUDGET_USD = 30;
+// Cognito hosted-UI subdomain: https://<prefix>.auth.<region>.amazoncognito.com
+// Must be globally unique; changing it invalidates every configured OAuth
+// callback, so treat it as permanent.
+const COGNITO_DOMAIN_PREFIX = 'jeopardy-auth';
+// Where Cognito may send a user back after sign-in / sign-out. The CloudFront
+// URL is production; localhost keeps the hosted UI usable in dev.
+const OAUTH_CALLBACK_URLS = [
+  'https://d10klp8tisxm5n.cloudfront.net/auth/callback',
+  'http://localhost:5173/auth/callback',
+];
+const OAUTH_LOGOUT_URLS = ['https://d10klp8tisxm5n.cloudfront.net/', 'http://localhost:5173/'];
 
 export class JeopardyStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
-    // --- API: container (DB baked in, see ADR 0002) on App Runner ---
+    // --- Accounts: identity (Cognito) and the user-data connection string ---
+    //
+    // No VPC anywhere in this stack, deliberately. Attaching an App Runner VPC
+    // connector routes *all* egress through the VPC, which would cut the API
+    // off from Cognito's JWKS endpoint — restoring that costs a NAT gateway
+    // (~$32/mo) or interface endpoints. Managed Postgres reached over TLS on
+    // the public internet avoids the whole problem (ADR 0006).
+    //
+    // CDK creates the secret; its *value* is set out of band (console or
+    // `aws secretsmanager put-secret-value`) so no connection string or client
+    // secret ever lands in this repo. Placeholders keep the first deploy from
+    // failing before those values exist.
+    const databaseUrlSecret = new secretsmanager.Secret(this, 'DatabaseUrl', {
+      secretName: 'jeopardy/database-url',
+      description: 'Postgres connection string for user data (set manually; see DEPLOYMENT.md)',
+      // generateSecretString, NOT secretStringValue: a literal SecretString is
+      // re-applied on every stack update, which would overwrite the real
+      // connection string with a placeholder on each deploy. CloudFormation
+      // generates this once at create and leaves it alone afterwards, so the
+      // value set out of band survives.
+      generateSecretString: { passwordLength: 16, excludePunctuation: true },
+    });
+
+    const userPool = new cognito.UserPool(this, 'UserPool', {
+      userPoolName: 'jeopardy-users',
+      // Google holds credentials (ADR 0005), so there is no self-signup here
+      // and no password policy worth tuning: invite gating lives in our own
+      // database, not in Cognito.
+      selfSignUpEnabled: false,
+      signInAliases: { email: true },
+      standardAttributes: { email: { required: true, mutable: true } },
+      // Accounts are the durable identity behind game history — never let a
+      // stack operation quietly delete the directory.
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    // The hosted UI domain must exist before a Google OAuth client can be
+    // created, because Google needs its /oauth2/idpresponse callback URL.
+    const userPoolDomain = userPool.addDomain('UserPoolDomain', {
+      cognitoDomain: { domainPrefix: COGNITO_DOMAIN_PREFIX },
+    });
+
+    const userPoolClient = userPool.addClient('WebClient', {
+      userPoolClientName: 'jeopardy-web',
+      // A browser (and later a phone) can't keep a secret: public client,
+      // authorization code + PKCE. No implicit flow.
+      generateSecret: false,
+      authFlows: { userSrp: false, userPassword: false },
+      oAuth: {
+        flows: { authorizationCodeGrant: true, implicitCodeGrant: false },
+        scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
+        callbackUrls: OAUTH_CALLBACK_URLS,
+        logoutUrls: OAUTH_LOGOUT_URLS,
+      },
+      preventUserExistenceErrors: true,
+    });
+
+    // --- API: container (clue DB baked in, see ADR 0002) on App Runner ---
     const image = new ecrAssets.DockerImageAsset(this, 'ApiImage', {
       directory: '../apps/api',
       platform: ecrAssets.Platform.LINUX_AMD64,
@@ -52,6 +122,17 @@ export class JeopardyStack extends cdk.Stack {
             // the direct App Runner URL rejects. Not a credential — just forces
             // all traffic through the front door. Repo is private.
             CLOUDFRONT_SECRET: ORIGIN_SECRET,
+            // Token verification: the API fetches this pool's JWKS and accepts
+            // only tokens minted for this client (ADR 0005).
+            COGNITO_USER_POOL_ID: userPool.userPoolId,
+            COGNITO_CLIENT_ID: userPoolClient.userPoolClientId,
+            COGNITO_REGION: this.region,
+          },
+          environmentSecrets: {
+            // Injected at runtime from Secrets Manager, never baked into the
+            // image or the template. Unset/placeholder means clue-only mode,
+            // so the API still serves clues before the database exists.
+            DATABASE_URL: apprunner.Secret.fromSecretsManager(databaseUrlSecret),
           },
         },
       }),
@@ -203,5 +284,12 @@ export class JeopardyStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'WebUrl', { value: `https://${distribution.distributionDomainName}` });
     new cdk.CfnOutput(this, 'ApiDirectUrl', { value: `https://${api.serviceUrl}` });
     new cdk.CfnOutput(this, 'DeployRoleArn', { value: deployRole.roleArn });
+    new cdk.CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId });
+    new cdk.CfnOutput(this, 'UserPoolClientId', { value: userPoolClient.userPoolClientId });
+    // The Google OAuth client's authorized redirect URI is this + /oauth2/idpresponse.
+    new cdk.CfnOutput(this, 'HostedUiDomain', {
+      value: `https://${userPoolDomain.domainName}.auth.${this.region}.amazoncognito.com`,
+    });
+    new cdk.CfnOutput(this, 'DatabaseUrlSecret', { value: databaseUrlSecret.secretName });
   }
 }

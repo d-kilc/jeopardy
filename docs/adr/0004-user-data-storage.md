@@ -1,6 +1,6 @@
 # ADR 0004: Split storage — clues stay baked SQLite, user data goes to Postgres
 
-Date: 2026-08-30 · Status: proposed (accept when v0.6.0 work begins)
+Date: 2026-08-30 · Status: accepted; decision 2 superseded by [ADR 0006](0006-managed-postgres-off-aws.md)
 
 ## Context
 
@@ -31,6 +31,10 @@ The two datasets have opposite characteristics:
    dataset_, and this ADR narrows rather than supersedes it.
 
 2. **User data goes to RDS Postgres** — accounts, invites, game history, aggregate stats.
+   **Superseded by [ADR 0006](0006-managed-postgres-off-aws.md): the host moved to managed
+   Postgres outside AWS.** The reasoning below for _relational_ still holds; only where it
+   runs changed, because an App Runner VPC connector would have cut the API off from
+   Cognito (see the consequences note).
    Relational is the right shape: the roadmap's leaderboards, daily challenge, and Phase 7
    social play are all joins and aggregates over exactly this data. A key-value store
    (DynamoDB) would be cheaper and is genuinely tempting at this scale, but it would make
@@ -56,9 +60,11 @@ The two datasets have opposite characteristics:
   smallest instance is a meaningful fraction of the $30/mo budget the guardrails assume.
   Confirm current pricing and free-tier eligibility before provisioning, and revisit the
   budget alarm threshold in the same PR.
-- **App Runner needs a VPC connector** to reach RDS in private subnets. Keep the database
-  private with no public endpoint. If the API never needs outbound internet, this avoids a
-  NAT gateway — which would otherwise cost more than the database.
+- ~~**App Runner needs a VPC connector** to reach RDS in private subnets... this avoids a
+  NAT gateway.~~ **Wrong, and corrected by [ADR 0006](0006-managed-postgres-off-aws.md):** a
+  VPC connector routes _all_ App Runner egress through the VPC, so the API would also lose
+  the public internet it needs for Cognito's JWKS. Restoring that costs a NAT gateway
+  (~$32/mo) or interface endpoints — more than the budget allows.
 - **Backups become real.** Automated snapshots and a tested restore, because "rebuild it
   from the dataset" stops being an answer for user data.
 - Tests gain a Postgres fixture; the existing tmp-SQLite fixture keeps covering clue reads.
