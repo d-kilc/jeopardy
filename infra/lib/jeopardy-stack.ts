@@ -265,6 +265,17 @@ export class JeopardyStack extends cdk.Stack {
         resources: [`arn:aws:iam::${this.account}:role/cdk-*`],
       }),
     );
+    // The deploy workflow syncs the Google client secret into the user pool
+    // after deploying, because a rotated secret produces no template diff and
+    // CloudFormation skips the provider. Scoped to exactly that one secret and
+    // that one pool — this role should never be able to read anything else.
+    googleClientSecret.grantRead(deployRole);
+    deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['cognito-idp:UpdateIdentityProvider'],
+        resources: [userPool.userPoolArn],
+      }),
+    );
 
     // --- Guardrails: budget alert + uptime alarm ---
     new budgets.CfnBudget(this, 'MonthlyBudget', {

@@ -165,6 +165,15 @@ Redeploys don't disturb any of this: the secret uses `generateSecretString`, so
 CloudFormation generates it once at create and leaves the value alone afterwards. A
 literal `secretStringValue` would have overwritten it on every deploy.
 
+**Rotating the Google client secret** is `put-secret-value` followed by a deploy — nothing
+else. The deploy workflow's last step pushes the stored secret into the user pool, because
+CloudFormation on its own will not: the provider's `client_secret` is a
+`{{resolve:secretsmanager:...}}` dynamic reference whose _string_ never changes, so a
+rotated secret produces no template diff and CFN silently skips the resource. That failure
+mode is invisible — the deploy goes green and sign-in fails with `invalid_client` — and it
+cost a debugging session on 2026-08-31. The sync step also fails the deploy outright if the
+secret is still the generated placeholder, rather than pushing gibberish.
+
 ## Cost & abuse posture
 
 The site is public (auth arrives invite-only in v0.5.0). Cost exposure is bounded:
