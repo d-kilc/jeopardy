@@ -35,6 +35,10 @@ const OAUTH_CALLBACK_URLS = [
   'http://localhost:5173/auth/callback',
 ];
 const OAUTH_LOGOUT_URLS = ['https://d10klp8tisxm5n.cloudfront.net/', 'http://localhost:5173/'];
+// Google OAuth client id. Not a credential — it ships to every browser that
+// starts a sign-in. Its secret lives in Secrets Manager, set out of band.
+const GOOGLE_CLIENT_ID =
+  '1045546247257-fq9g4iv9hsk55bus6gorg0jhk4fvfs0s.apps.googleusercontent.com';
 
 export class JeopardyStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -82,6 +86,29 @@ export class JeopardyStack extends cdk.Stack {
       cognitoDomain: { domainPrefix: COGNITO_DOMAIN_PREFIX },
     });
 
+    const googleClientSecret = new secretsmanager.Secret(this, 'GoogleClientSecret', {
+      secretName: 'jeopardy/google-client-secret',
+      description: 'Google OAuth client secret (set manually; see DEPLOYMENT.md)',
+      // Same generate-once reasoning as the database URL: a literal
+      // secretStringValue would be re-applied on every deploy and clobber the
+      // real secret.
+      generateSecretString: { passwordLength: 24, excludePunctuation: true },
+    });
+
+    // Google holds credentials; Cognito federates to it (ADR 0005). The
+    // attribute mapping is what puts email and name into the token, which is
+    // all the API needs to create a user row.
+    const googleIdp = new cognito.UserPoolIdentityProviderGoogle(this, 'Google', {
+      userPool,
+      clientId: GOOGLE_CLIENT_ID,
+      clientSecretValue: googleClientSecret.secretValue,
+      scopes: ['openid', 'email', 'profile'],
+      attributeMapping: {
+        email: cognito.ProviderAttribute.GOOGLE_EMAIL,
+        fullname: cognito.ProviderAttribute.GOOGLE_NAME,
+      },
+    });
+
     const userPoolClient = userPool.addClient('WebClient', {
       userPoolClientName: 'jeopardy-web',
       // A browser (and later a phone) can't keep a secret: public client,
@@ -95,7 +122,13 @@ export class JeopardyStack extends cdk.Stack {
         logoutUrls: OAUTH_LOGOUT_URLS,
       },
       preventUserExistenceErrors: true,
+      // Google only: the pool holds no passwords of its own, so offering the
+      // Cognito provider would present a sign-in form nobody can use.
+      supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.GOOGLE],
     });
+    // The client references the provider by name, so the provider must exist
+    // first — CloudFormation won't infer this ordering on its own.
+    userPoolClient.node.addDependency(googleIdp);
 
     // --- API: container (clue DB baked in, see ADR 0002) on App Runner ---
     const image = new ecrAssets.DockerImageAsset(this, 'ApiImage', {
@@ -291,5 +324,6 @@ export class JeopardyStack extends cdk.Stack {
       value: `https://${userPoolDomain.domainName}.auth.${this.region}.amazoncognito.com`,
     });
     new cdk.CfnOutput(this, 'DatabaseUrlSecret', { value: databaseUrlSecret.secretName });
+    new cdk.CfnOutput(this, 'GoogleClientSecretName', { value: googleClientSecret.secretName });
   }
 }
