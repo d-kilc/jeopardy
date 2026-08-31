@@ -106,6 +106,47 @@ make it worth its cost (ADR 0002).
 - **Deleting everything**: `cd infra && pnpm exec cdk destroy` (the web bucket
   auto-empties; ECR images and CloudWatch logs may leave residue worth checking).
 
+## Accounts setup (one-time, in order)
+
+Identity and user data need values that must not live in the repo. CDK creates
+the resources; you set the values out of band. **The order matters** — Google needs
+Cognito's domain to exist before its client can be created.
+
+1. **Deploy the stack.** Creates the Cognito user pool, its hosted-UI domain, the web
+   client, and an empty `jeopardy/database-url` secret. The API keeps serving clues
+   throughout: a `DATABASE_URL` that isn't a Postgres URL reads as "no database"
+   (clue-only mode), which is what the generated placeholder is for.
+
+2. **Create the database.** A Neon or Supabase project (ADR 0006 — free tier, outside
+   AWS deliberately: an App Runner VPC connector would cut the API off from Cognito).
+   Take its connection string and require TLS:
+
+   ```bash
+   aws secretsmanager put-secret-value --secret-id jeopardy/database-url \
+     --secret-string 'postgresql://USER:PASSWORD@HOST/DB?sslmode=require'
+   ```
+
+3. **Run migrations** against it from your machine — they are never applied automatically
+   on container start, where a rollback plus an already-migrated schema is how you lose
+   data:
+
+   ```bash
+   cd apps/api
+   DATABASE_URL='postgresql://...?sslmode=require' uv run alembic upgrade head
+   ```
+
+4. **Create the Google OAuth client.** In Google Cloud Console → APIs & Services →
+   Credentials → OAuth client ID → Web application. The authorized redirect URI is the
+   stack's `HostedUiDomain` output plus `/oauth2/idpresponse`, which is why this step
+   comes after the first deploy. Scopes: `openid`, `email`, `profile`.
+
+5. **Store the Google client secret**, then wire the identity provider into the pool and
+   redeploy. Never paste it into the repo or a terminal that logs history.
+
+Redeploys don't disturb any of this: the secret uses `generateSecretString`, so
+CloudFormation generates it once at create and leaves the value alone afterwards. A
+literal `secretStringValue` would have overwritten it on every deploy.
+
 ## Cost & abuse posture
 
 The site is public (auth arrives invite-only in v0.5.0). Cost exposure is bounded:

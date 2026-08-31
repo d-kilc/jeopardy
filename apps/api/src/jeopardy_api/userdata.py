@@ -30,8 +30,20 @@ from psycopg_pool import ConnectionPool
 _pool: ConnectionPool[Connection[dict[str, Any]]] | None = None
 
 
+_URL_SCHEMES = ("postgresql://", "postgres://")
+
+
 def database_url() -> str | None:
-    return os.environ.get("DATABASE_URL") or None
+    """The configured connection string, or None for clue-only mode.
+
+    Anything that isn't a Postgres URL counts as unset. That is not pedantry:
+    the deploy provisions this secret with a generated placeholder so the first
+    deploy can succeed before a database exists (see infra/lib/jeopardy-stack.ts),
+    and the API must treat that placeholder as "no database" rather than
+    failing every request trying to connect to it.
+    """
+    url = os.environ.get("DATABASE_URL", "").strip()
+    return url if url.startswith(_URL_SCHEMES) else None
 
 
 def configured() -> bool:
