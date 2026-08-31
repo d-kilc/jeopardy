@@ -1,6 +1,6 @@
 # ADR 0005: Authentication — Cognito user pool with Google as the identity provider
 
-Date: 2026-08-30 · Status: proposed (open question: see "Alternatives")
+Date: 2026-08-30 · Status: accepted
 
 ## Context
 
@@ -71,8 +71,17 @@ Google account.
 - Cognito pricing has changed tiers more than once. **Confirm the current model and free
   allowance before provisioning** rather than trusting any number quoted here.
 
-## Open question
+## How this was decided
 
-This ADR is proposed, not accepted. The decision hinges on mobile staying on the roadmap.
-If Phase 5 is dropped or indefinitely deferred, reopen this and take direct Google OIDC
-instead — it is less machinery for the same result on web.
+The hinge was whether the Phase 5 React Native app is real. Confirmed 2026-08-30: **real,
+but not an immediate priority.** That settles it in Cognito's favour, and the timing is
+the point — authentication is expensive to change _after_ people have accounts, because
+migrating identities means every existing user re-links or loses their history. Choosing
+the mobile-capable option now costs a little developer experience; choosing the simpler
+one now and switching later costs a migration.
+
+To be explicit, since "Cognito is easier" is the wrong reason to hold: it is **not** the
+easier option today. Direct Google OIDC is less machinery for the web app, and Cognito's
+hosted UI is the clunkiest part of this design. It is chosen for where the project is
+going, not for where it is. Expect friction while building it; that is the trade, not a
+sign the decision was wrong.

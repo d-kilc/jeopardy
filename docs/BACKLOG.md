@@ -211,11 +211,11 @@ Remaining:
 
 ### Accounts
 
-| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                                                                                   |
-| --- | ---- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P3  | M    | Auth (impl)              | Per [ADR 0005](adr/0005-authentication.md) (proposed): Cognito user pool with Google federated in, hosted UI, code+PKCE; API validates JWTs against the pool's JWKS. Decision hinges on mobile staying on the roadmap — if Phase 5 is dropped, reopen for direct Google OIDC. |
-| P3  | M    | Invite-only registration | Signup requires an invite the owner issues (single-use codes or emailed links, with expiry and a redemption record). Admin view to issue/revoke and see who joined. Open registration is a config flag flipped later, not a rewrite.                                          |
-| P3  | M    | Profiles & settings sync | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.                                                                                                                                                                      |
+| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                                                                                                 |
+| --- | ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P3  | M    | Auth (impl)              | Per [ADR 0005](adr/0005-authentication.md) (accepted): Cognito user pool with Google federated in, hosted UI, code+PKCE; API validates JWTs against the pool's JWKS; own `users` table keyed by `sub`. Chosen for the Phase 5 mobile app — auth is expensive to change once accounts exist. |
+| P3  | M    | Invite-only registration | Signup requires an invite the owner issues (single-use codes or emailed links, with expiry and a redemption record). Admin view to issue/revoke and see who joined. Open registration is a config flag flipped later, not a rewrite.                                                        |
+| P3  | M    | Profiles & settings sync | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.                                                                                                                                                                                    |
 
 ### Durable stats & history
 
