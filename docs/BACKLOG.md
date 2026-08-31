@@ -202,20 +202,20 @@ computed different CDK asset hashes and every deploy churned the API image.
 
 Remaining:
 
-| Pri | Size | Item               | Notes / acceptance criteria                                                                      |
-| --- | ---- | ------------------ | ------------------------------------------------------------------------------------------------ |
-| P1  | S    | Real-device pass   | Run the mobile real-device verification against the live URL (closes that row).                  |
-| P3  | S    | Custom domain      | Route53 + ACM + domainNames on the distribution, when a domain is chosen.                        |
-| P3  | S    | WAF rate limiting  | ~$6+/mo; add only if logs/bills show abuse (see DEPLOYMENT.md cost posture).                     |
-| P3  | M    | Postgres migration | SQLite → RDS Postgres when server-side writes begin (v0.6.0); alembic + portability tests first. |
+| Pri | Size | Item                   | Notes / acceptance criteria                                                                                                                                                                                                                  |
+| --- | ---- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | S    | Real-device pass       | Run the mobile real-device verification against the live URL (closes that row).                                                                                                                                                              |
+| P3  | S    | Custom domain          | Route53 + ACM + domainNames on the distribution, when a domain is chosen.                                                                                                                                                                    |
+| P3  | S    | WAF rate limiting      | ~$6+/mo; add only if logs/bills show abuse (see DEPLOYMENT.md cost posture).                                                                                                                                                                 |
+| P3  | M    | Postgres for user data | Per [ADR 0004](adr/0004-user-data-storage.md): clues stay baked SQLite; only user data moves to RDS Postgres. Alembic migrations, App Runner VPC connector, private DB, backups. Revisit the budget alarm — RDS is the first always-on cost. |
 
 ### Accounts
 
-| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                                          |
-| --- | ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P3  | M    | Auth (ADR + impl)        | Cognito hosted UI is the default candidate; decide via ADR. Web + (later) mobile sign-in; API validates JWTs.                                                                                                                        |
-| P3  | M    | Invite-only registration | Signup requires an invite the owner issues (single-use codes or emailed links, with expiry and a redemption record). Admin view to issue/revoke and see who joined. Open registration is a config flag flipped later, not a rewrite. |
-| P3  | M    | Profiles & settings sync | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.                                                                                                                             |
+| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                                                                                   |
+| --- | ---- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P3  | M    | Auth (impl)              | Per [ADR 0005](adr/0005-authentication.md) (proposed): Cognito user pool with Google federated in, hosted UI, code+PKCE; API validates JWTs against the pool's JWKS. Decision hinges on mobile staying on the roadmap — if Phase 5 is dropped, reopen for direct Google OIDC. |
+| P3  | M    | Invite-only registration | Signup requires an invite the owner issues (single-use codes or emailed links, with expiry and a redemption record). Admin view to issue/revoke and see who joined. Open registration is a config flag flipped later, not a rewrite.                                          |
+| P3  | M    | Profiles & settings sync | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.                                                                                                                                                                      |
 
 ### Durable stats & history
 
@@ -240,8 +240,10 @@ Remaining:
 
 - **Trademark:** stays personal/non-commercial; no Jeopardy! branding assets, no monetization.
 - **Threshold tuning:** 90 is a starting point, not a law; the golden test set is the contract.
-- **SQLite → Postgres migration:** keep SQL portable-ish (no SQLite-only features beyond
-  `RANDOM()`), and route all queries through `db.py` so the swap stays contained.
+- **Storage split ([ADR 0004](adr/0004-user-data-storage.md)):** the clue DB is _not_
+  migrating — it stays read-only SQLite baked into the image. Only user data goes to
+  Postgres, so the risk isn't portability of clue SQL; it's that the API becomes stateful
+  and rollback stops being "redeploy the previous tag".
 - **Season metadata:** the combined TSV lacks a season column; deriving it (per-season files
   vs. air-date ranges) needs a data-quality check before the episode picker ships.
 - **Read-aloud + timer interplay:** starting the timer after TTS finishes needs a reliable
