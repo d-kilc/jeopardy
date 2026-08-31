@@ -7,7 +7,10 @@ import Summary from '@/components/Summary';
 import WagerDialog from '@/components/WagerDialog';
 import { Button } from '@/components/ui/button';
 import { dailyDoubleMaxWager, finalMaxWager, gameReducer, initialState } from '@/game/reducer';
-import { buildRecord, recordGame } from '@/game/stats';
+import { useAuth } from '@/auth/AuthProvider';
+import { accountApi } from '@/api';
+import { toBody } from '@/game/history';
+import { buildRecord } from '@/game/stats';
 import { formatMoney } from '@/game/types';
 import { useSettings } from '@/settings';
 
@@ -23,6 +26,7 @@ function roundLabel(phase: string, round: number): string {
 }
 
 export default function Play() {
+  const { getToken } = useAuth();
   const [state, dispatch] = useReducer(gameReducer, initialState);
   const { settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -44,12 +48,22 @@ export default function Play() {
     dispatch({ type: 'restarted' });
   }
 
-  // Record the finished game into local stats exactly once per game.
+  // Record the finished game to the server exactly once per game. History is
+  // server-side now (ADR 0004); a failure here is deliberately silent — losing
+  // a stats row should never interrupt the end-of-game screen.
   useEffect(() => {
     if (state.phase !== 'summary' || recordedRef.current) return;
     recordedRef.current = true;
-    recordGame(buildRecord(state.review, state.score, episodeDate));
-  }, [state.phase, state.review, state.score, episodeDate]);
+    const record = buildRecord(state.review, state.score, episodeDate);
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (token) await accountApi.recordGame(token, toBody(record));
+      } catch {
+        // Best-effort: the game is over and the score is on screen either way.
+      }
+    })();
+  }, [state.phase, state.review, state.score, episodeDate, getToken]);
 
   useEffect(() => {
     if (state.phase !== 'loading' || (!seed && !episodeDate)) return;

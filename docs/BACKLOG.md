@@ -8,16 +8,16 @@ phase up, **P3** = someday. Sizes: S (<half day), M (a day or two), L (several d
 Each milestone maps epics to the release that ships them (release-please cuts the version
 when its release PR is merged). Mark a milestone released with its date and tag.
 
-| Milestone  | Contents                                                                                   | Status                 |
-| ---------- | ------------------------------------------------------------------------------------------ | ---------------------- |
-| **v0.1.0** | Foundation + single-player MVP core loop                                                   | ✅ released 2026-08-29 |
-| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                             | ✅ released 2026-08-29 |
-| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play | ✅ released 2026-08-29 |
-| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track) — live on CloudFront                    | ✅ released 2026-08-30 |
-| **v0.5.0** | Deployment hardening: cost caps, origin guard, working release→deploy CD chain             | ✅ released 2026-08-30 |
-| **v0.6.0** | Accounts (invite-only) + durable server-side stats/history                                 | 📋 next up             |
-| **v0.7.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)  | 📋 planned             |
-| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable              | 📋 planned             |
+| Milestone  | Contents                                                                                   | Status                     |
+| ---------- | ------------------------------------------------------------------------------------------ | -------------------------- |
+| **v0.1.0** | Foundation + single-player MVP core loop                                                   | ✅ released 2026-08-29     |
+| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                             | ✅ released 2026-08-29     |
+| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play | ✅ released 2026-08-29     |
+| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track) — live on CloudFront                    | ✅ released 2026-08-30     |
+| **v0.5.0** | Deployment hardening: cost caps, origin guard, working release→deploy CD chain             | ✅ released 2026-08-30     |
+| **v0.6.0** | Accounts (invite-only), the private-app gate, durable server-side stats/history            | 🔜 built, awaiting release |
+| **v0.7.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)  | 📋 planned                 |
+| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable              | 📋 planned                 |
 
 **Done discipline:** when an item ships, move it into its epic's "✅ Shipped" note (with
 enough detail that the epic reads as a record, not a mystery) and delete its row; update
@@ -202,12 +202,12 @@ computed different CDK asset hashes and every deploy churned the API image.
 
 Remaining:
 
-| Pri | Size | Item                   | Notes / acceptance criteria                                                                                                                                                                                                                  |
-| --- | ---- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | S    | Real-device pass       | Run the mobile real-device verification against the live URL (closes that row).                                                                                                                                                              |
-| P3  | S    | Custom domain          | Route53 + ACM + domainNames on the distribution, when a domain is chosen.                                                                                                                                                                    |
-| P3  | S    | WAF rate limiting      | ~$6+/mo; add only if logs/bills show abuse (see DEPLOYMENT.md cost posture).                                                                                                                                                                 |
-| P3  | M    | Postgres for user data | Per [ADR 0004](adr/0004-user-data-storage.md): clues stay baked SQLite; only user data moves to RDS Postgres. Alembic migrations, App Runner VPC connector, private DB, backups. Revisit the budget alarm — RDS is the first always-on cost. |
+| Pri | Size | Item              | Notes / acceptance criteria                                                                                                                                                                                                                             |
+| --- | ---- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | S    | Real-device pass  | Run the mobile real-device verification against the live URL (closes that row).                                                                                                                                                                         |
+| P3  | S    | Custom domain     | Route53 + ACM + domainNames on the distribution, when a domain is chosen.                                                                                                                                                                               |
+| P3  | S    | WAF rate limiting | ~$6+/mo; add only if logs/bills show abuse (see DEPLOYMENT.md cost posture).                                                                                                                                                                            |
+| P2  | S    | Database backups  | [ADR 0006](adr/0006-managed-postgres-off-aws.md) moved user data to managed Postgres off-AWS; confirm the provider's backup/retention settings and document a tested restore. "Rebuild from the dataset" stopped being an answer once accounts existed. |
 
 ### Accounts
 
@@ -217,14 +217,23 @@ Remaining:
 | P3  | M    | Invite-only registration | Signup requires an invite the owner issues (single-use codes or emailed links, with expiry and a redemption record). Admin view to issue/revoke and see who joined. Open registration is a config flag flipped later, not a rewrite.                                                        |
 | P3  | M    | Profiles & settings sync | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.                                                                                                                                                                                    |
 
-### Durable stats & history
+### Durable stats & history — ✅ shipped (v0.6.0)
 
-| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                      |
-| --- | ---- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P3  | M    | Server-side game history | Game records (mode, episode identity, score, Coryat, per-category tallies) persisted per user; `/stats` and the episode picker read from the API when signed in. |
-| P3  | S    | Local → account merge    | On first sign-in, offer to import localStorage history; idempotent, no duplicates on repeat sign-ins.                                                            |
-| P3  | S    | Stats reset (server)     | Account-level reset behind an explicit confirm; irreversible; audit-logged.                                                                                      |
-| P3  | S    | Data export              | Download your history as JSON/CSV.                                                                                                                               |
+Shipped: game records (mode, episode identity, score, Coryat, per-category tallies)
+persisted per user in Postgres, with `/stats` and the episode picker reading from the API;
+category strength aggregated in one `GROUP BY` over a child table rather than JSON, which is
+much of why [ADR 0004](adr/0004-user-data-storage.md) chose relational. Local→account import
+is offered rather than automatic (it's someone's data), uploads oldest-first so server
+ordering matches play order, preserves original timestamps so a year of history doesn't land
+as "today", and clears local storage only after every upload succeeds — that last part is
+what makes it idempotent without risking loss on a partial run. Server-side reset ships with
+the existing confirm. Remaining:
+
+| Pri | Size | Item              | Notes / acceptance criteria                                                                  |
+| --- | ---- | ----------------- | -------------------------------------------------------------------------------------------- |
+| P3  | S    | Data export       | Download your history as JSON/CSV.                                                           |
+| P3  | S    | Reset audit trail | Account-level reset is irreversible but not audit-logged; log it if it ever matters.         |
+| P2  | S    | Exclude replays   | Aggregate stats still count replays of the same episode (carried over from the local store). |
 
 ### Product on top
 

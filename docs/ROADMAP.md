@@ -60,7 +60,11 @@ Original goal statement follows.
 Phase 5 React Native app. Phone-first board layout, dialog/keyboard ergonomics, collapsed
 navigation, and a real-device verification pass. (Epic details in the backlog.)
 
-> **Sequencing note (updated 2026-08-30):** deployment moved ahead of the AI phases — real
+> **Sequencing note (updated 2026-08-31):** accounts shipped in **v0.6.0**, and with them
+> the app became private and invite-only — there is no anonymous play and no public demo.
+> Next is the AI work (**v0.7.0**), starting with clue read-aloud.
+>
+> **Earlier note (2026-08-30):** deployment moved ahead of the AI phases — real
 > users first, expensive architecture after. Phase 6's infrastructure track shipped as
 > **v0.4.0** (hosted web + API, no accounts yet) and was hardened in **v0.5.0** (cost caps,
 > origin guard, a working release→deploy CD chain). Accounts + durable stats are next as
@@ -107,7 +111,7 @@ navigation, and a real-device verification pass. (Epic details in the backlog.)
 - Extract shared TypeScript API client + game types into `packages/shared`.
 - Reuse the server-session model from Phase 3 so web and mobile are thin clients.
 
-## 🚧 Phase 6 — Cloud & accounts (AWS) _(infrastructure track shipped v0.4.0–v0.5.0)_
+## 🚧 Phase 6 — Cloud & accounts (AWS) _(infrastructure v0.4.0–v0.5.0, accounts v0.6.0)_
 
 **Goal: a real deployed product with durable identity and data.**
 
@@ -120,15 +124,15 @@ Fleshed out into four tracks (detailed rows in the backlog):
   through `db.py` to contain the swap), a staging environment, secrets in
   SSM/Secrets Manager, and a custom domain — none needed until accounts introduce
   server-side writes.
-- **Accounts**: authentication (Cognito hosted UI as the default candidate — revisit via
-  ADR), profile records, settings sync (the versioned local settings store gains a server
-  backend), sign-in from web and mobile. **Invite-only at launch**: signup is gated behind
-  an invite (code or emailed link) that the owner issues, so the first cohort is people you
-  choose; open registration is a later switch, not a rewrite.
-- **Durable stats & history**: server-side persistence of game history, per-episode results,
-  and aggregate stats (superseding localStorage); a merge strategy for local → account data
-  on first sign-in; **user-initiated stats reset** (server-side, confirm-before-delete,
-  irreversible); data export.
+- **Accounts** — ✅ shipped: Cognito with Google federated in
+  ([ADR 0005](adr/0005-authentication.md)), invite-only registration, and — corrected during
+  implementation — **the whole app behind the gate**
+  ([ADR 0007](adr/0007-private-app.md)). Invite-gated signup while the game stayed publicly
+  playable would have gated nothing that mattered. Settings sync is the one piece still
+  local-only.
+- **Durable stats & history** — ✅ shipped: game history, per-episode results, and aggregate
+  category strength persisted per account, with an offered (not automatic) import of
+  pre-accounts local games and a server-side reset. Data export remains.
 - **Product on top**: leaderboards, daily challenge board (same seeded board for everyone
   each day — the Phase 2 seed infrastructure makes this nearly free), observability (Sentry,
   structured logs, health alarms), cost guardrails and budget alerts, automated backups.

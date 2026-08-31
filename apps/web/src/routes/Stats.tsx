@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { loadGames, summarize, type CategoryStrength } from '@/game/stats';
+import { useHistory } from '@/game/useHistory';
+import { summarize, type CategoryStrength } from '@/game/stats';
+import ImportLocalHistory from '@/components/ImportLocalHistory';
 import { formatMoney } from '@/game/types';
 
 function StatTile({ label, value }: { label: string; value: string }) {
@@ -41,8 +43,27 @@ function StrengthList({ title, items }: { title: string; items: CategoryStrength
 }
 
 export default function Stats() {
-  const games = loadGames();
+  const { games, loading, error, reload } = useHistory();
   const summary = summarize(games);
+
+  if (loading) {
+    return (
+      <p className="mt-16 text-center text-muted-foreground" role="status">
+        Loading your history…
+      </p>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mt-16 text-center">
+        <p className="text-lg text-muted-foreground">Could not load your history.</p>
+        <Button className="mt-6" onClick={reload}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   if (!summary) {
     return (
@@ -51,12 +72,14 @@ export default function Stats() {
         <Button asChild className="mt-6">
           <Link to="/play">Play your first game</Link>
         </Button>
+        <ImportLocalHistory onImported={reload} />
       </div>
     );
   }
 
   return (
     <div className="mx-auto mt-4 grid max-w-3xl gap-4">
+      <ImportLocalHistory onImported={reload} />
       <div className="grid gap-4 sm:grid-cols-4">
         <StatTile label="Games" value={String(summary.games)} />
         <StatTile label="Best score" value={formatMoney(summary.bestScore)} />

@@ -5,24 +5,31 @@ React Native app on the roadmap. Clue data comes from
 [jwolle1/jeopardy_clue_dataset](https://github.com/jwolle1/jeopardy_clue_dataset) (~544k real
 clues from seasons 1–42, cleaned at ingest).
 
-**Playable today** (Phases 0–2.5 shipped): the full single-player game — random boards or
-any of 9,354 real aired episodes (seasons 1–42) with their actual Daily Doubles, fuzzy- and
-number-aware judged text answers, Single → Double → Final rounds with wagering, era
-filtering, seeded shareable boards, an optional answer timer, sound effects, local stats
-with Coryat score and played-episode history, and a phone-friendly transposed board. See
-[docs/ROADMAP.md](docs/ROADMAP.md) for what's next (deployment is up next, then AI).
+**This is a private, invite-only app** ([ADR 0007](docs/adr/0007-private-app.md)). Every
+route requires a signed-in member: you sign in with Google, and an invite from the owner is
+what turns that into an account. There is no anonymous play and no public demo link.
+
+**Playable today** (Phases 0–2.5 and the Phase 6 infrastructure/accounts tracks shipped):
+the full single-player game — random boards or any of 9,354 real aired episodes
+(seasons 1–42) with their actual Daily Doubles, fuzzy- and number-aware judged text answers,
+Single → Double → Final rounds with wagering, era filtering, seeded shareable boards, an
+optional answer timer, sound effects, a phone-friendly transposed board, and game history
+with Coryat score kept server-side per account. See [docs/ROADMAP.md](docs/ROADMAP.md) for
+what's next (AI opponents and voice).
 
 ## Repo layout
 
 ```
 apps/
   web/    React 19 + TypeScript + Vite + Tailwind/shadcn (Vitest, ESLint, Prettier)
-          src/routes/ (landing, play, settings, stats) · src/game/ (reducer, judging-adjacent
-          logic, stats, sounds) · src/components/ (board, dialogs; ui/ = vendored shadcn)
+          src/routes/ (landing, play, episodes, settings, stats, join, auth callback) ·
+          src/auth/ (PKCE sign-in, token lifecycle) · src/game/ (reducer, stats, history,
+          sounds) · src/components/ (board, dialogs; ui/ = vendored shadcn)
   api/    FastAPI + Python 3.12, managed by uv (pytest, ruff, mypy --strict)
-          src/jeopardy_api/ (routers, db.py, matching.py, cleaning.py) · scripts/ingest_data.py
+          src/jeopardy_api/ (routers, db.py = clues, userdata.py = accounts, auth.py,
+          deps.py, matching.py) · migrations/ (Alembic) · scripts/
   mobile/ (planned) React Native / Expo
-infra/    AWS CDK app (S3+CloudFront web, App Runner API) — see docs/DEPLOYMENT.md
+infra/    AWS CDK app (S3+CloudFront web, App Runner API, Cognito) — see docs/DEPLOYMENT.md
 docs/     Product roadmap, backlog, architecture notes, ADRs, workflow, deployment
 CLAUDE.md Development standards (workflow, quality gates, documentation discipline)
 ```
@@ -37,10 +44,30 @@ CLAUDE.md Development standards (workflow, quality gates, documentation discipli
 ```bash
 pnpm setup        # installs JS deps + Python deps (uv sync)
 pnpm data:ingest  # downloads the clue dataset (~100 MB) into apps/api/data/clues.db
-pnpm dev          # runs web (:5173) and api (:8000) together
+docker compose up -d db   # Postgres for accounts and history
 ```
 
-Open http://localhost:5173. API docs live at http://localhost:8000/docs.
+Because the app is private, the API needs identity and user-data configuration or every
+route answers 503. Point it at the deployed Cognito pool — `http://localhost:5173/auth/callback`
+is already a registered callback URL, so local sign-in works against real Google:
+
+```bash
+export DATABASE_URL='postgresql://jeopardy:jeopardy@localhost:55432/jeopardy_test'
+export COGNITO_REGION=us-east-1
+export COGNITO_USER_POOL_ID=us-east-1_XNA00QJKs
+export COGNITO_CLIENT_ID=6ovqeak37espujk3vm4c0jb6pd
+
+cd apps/api && uv run alembic upgrade head        # create the user-data schema
+uv run python scripts/manage_invites.py issue     # an invite for your local database
+cd ../.. && pnpm dev                              # web (:5173) + api (:8000)
+```
+
+Open http://localhost:5173, sign in, and redeem the code the script printed. API docs live
+at http://localhost:8000/docs.
+
+Working on clues only? The clue database is separate and read-only
+([ADR 0004](docs/adr/0004-user-data-storage.md)), so `pnpm test:api` covers judging, ingest,
+and board logic with no Postgres at all — the user-data tests skip themselves.
 
 ## Scripts (run from the repo root)
 
@@ -54,6 +81,16 @@ Open http://localhost:5173. API docs live at http://localhost:8000/docs.
 | `pnpm test`                     | Vitest (web) + pytest (api)                                    |
 | `pnpm check`                    | Everything CI runs: format check, lint, typecheck, test, build |
 | `pnpm data:ingest`              | Build/refresh the SQLite clue database                         |
+
+Invites are issued from the API package (they are rare, and an admin endpoint would be an
+attack surface guarding a handful of rows):
+
+```bash
+cd apps/api
+DATABASE_URL='postgresql://...' uv run python scripts/manage_invites.py issue --note "for Alex"
+DATABASE_URL='postgresql://...' uv run python scripts/manage_invites.py list --open
+DATABASE_URL='postgresql://...' uv run python scripts/manage_invites.py revoke ABC123
+```
 
 CI (GitHub Actions) runs the same checks on every push/PR — see `.github/workflows/ci.yml`.
 
