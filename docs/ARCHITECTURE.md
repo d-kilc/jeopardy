@@ -7,13 +7,14 @@ Root `package.json` scripts (and CI) fan out to both toolchains so there is one 
 regardless of language. A future `packages/` directory will hold shared code (e.g. a typed API
 client shared by web and mobile).
 
-| Piece    | Choice                              | Why                                                                                                        |
-| -------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Web      | React 19 + Vite + TypeScript strict | Fast dev loop; RN later keeps us in the React ecosystem                                                    |
-| API      | FastAPI + Python 3.12               | Pydantic models double as API docs; Python is the right home for fuzzy matching and later AI-opponent work |
-| Data     | SQLite (`apps/api/data/clues.db`)   | 550k rows is nothing for SQLite; zero infra locally. Postgres/RDS when we move to AWS                      |
-| Matching | RapidFuzz                           | Fast C++ token-based similarity, no ML infra needed for MVP                                                |
-| CI       | GitHub Actions                      | Free for public repos; jobs mirror `pnpm check` exactly                                                    |
+| Piece     | Choice                              | Why                                                                                                                                                   |
+| --------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web       | React 19 + Vite + TypeScript strict | Fast dev loop; RN later keeps us in the React ecosystem                                                                                               |
+| API       | FastAPI + Python 3.12               | Pydantic models double as API docs; Python is the right home for fuzzy matching and later AI-opponent work                                            |
+| Clues     | SQLite (`apps/api/data/clues.db`)   | Read-only, rebuilt by the ingest, baked into the image — 550k rows is nothing for SQLite and it stays put                                             |
+| User data | Postgres (`userdata.py`, Alembic)   | Accounts/invites/history must outlive a deploy; relational because leaderboards and social play are joins ([ADR 0004](adr/0004-user-data-storage.md)) |
+| Matching  | RapidFuzz                           | Fast C++ token-based similarity, no ML infra needed for MVP                                                                                           |
+| CI        | GitHub Actions                      | Free for public repos; jobs mirror `pnpm check` exactly                                                                                               |
 
 ## Data pipeline
 
@@ -22,6 +23,20 @@ loads it into SQLite. Dataset columns follow Jeopardy! convention — its `answe
 clue shown to contestants and `question` is the correct response — so we rename them to
 `clue_text` and `correct_response` at ingest to keep the code unambiguous. The data directory is
 gitignored; every dev machine (and eventually the deploy pipeline) builds it from the script.
+
+## User data (`jeopardy_api/userdata.py`)
+
+Two stores with opposite lifecycles, deliberately kept apart ([ADR 0004](adr/0004-user-data-storage.md)):
+clues are read-only and disposable (rebuild from the dataset), user data is written constantly
+and cannot be recreated. `db.py` owns clue SQL, `userdata.py` owns accounts, invites, and game
+history — no ORM in either, so schema changes are hand-written Alembic migrations in
+`apps/api/migrations/`.
+
+`DATABASE_URL` configures it; unset means clue-only, so local clue work and the health check
+never need Postgres. `docker compose up -d db` provides a disposable local instance. The
+`games`/`game_categories` tables mirror the web client's `GameRecord` so importing local
+history on first sign-in is a translation rather than a redesign, and per-category tallies are
+a child table rather than JSON so category strength across games is one `GROUP BY`.
 
 ## Answer judging (`jeopardy_api/matching.py`)
 
