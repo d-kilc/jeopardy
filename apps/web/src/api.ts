@@ -68,6 +68,79 @@ export interface BoardOptions {
   date?: string;
 }
 
+export interface Account {
+  email: string | null;
+  display_name: string | null;
+  created_at: string;
+  game_count: number;
+}
+
+export interface CategoryStrength {
+  category: string;
+  right: number;
+  total: number;
+}
+
+export interface ServerGame {
+  id: number;
+  played_at: string;
+  mode: 'random' | 'episode';
+  episode_date: string | null;
+  score: number;
+  coryat: number;
+  right: number;
+  wrong: number;
+  passed: number;
+  categories: Record<string, CategoryStrength>;
+}
+
+export interface RecordGameBody {
+  mode: 'random' | 'episode';
+  episode_date?: string | null;
+  score: number;
+  coryat: number;
+  right: number;
+  wrong: number;
+  passed: number;
+  categories: Record<string, { right: number; total: number }>;
+  played_at?: string;
+}
+
+/** A signed-in caller who has not redeemed an invite (403). */
+export class NotInvitedError extends Error {}
+/** Accounts are not provisioned on the server (503). */
+export class AccountsUnavailableError extends Error {}
+
+async function authed<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: { ...init.headers, Authorization: `Bearer ${token}` },
+  });
+  if (response.status === 403) throw new NotInvitedError('This account needs an invite');
+  if (response.status === 503) throw new AccountsUnavailableError('Accounts are unavailable');
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+export const accountApi = {
+  me: (token: string) => authed<Account>('/api/me', token),
+  join: (token: string, code: string) =>
+    authed<Account>('/api/account', token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    }),
+  games: (token: string) => authed<ServerGame[]>('/api/games', token),
+  recordGame: (token: string, body: RecordGameBody) =>
+    authed<{ id: number }>('/api/games', token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  stats: (token: string) => authed<CategoryStrength[]>('/api/stats', token),
+  resetHistory: (token: string) => authed<void>('/api/games', token, { method: 'DELETE' }),
+};
+
 export const api = {
   health: () => request<Health>('/api/health'),
   board: (round = 1, options: BoardOptions = {}) => {
