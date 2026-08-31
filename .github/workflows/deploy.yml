@@ -36,3 +36,36 @@ jobs:
       - name: Deploy stack (image build+push, web upload, invalidation)
         working-directory: infra
         run: pnpm exec cdk deploy --require-approval never
+      # CloudFormation compares templates, not resolved secret values. The
+      # provider's client_secret is a {{resolve:secretsmanager:...}} dynamic
+      # reference whose *string* never changes, so rotating the secret produces
+      # no template diff and CFN silently skips the resource — leaving Cognito
+      # on the old value and Google answering `invalid_client`. This happened
+      # on 2026-08-31 and cost a debugging session.
+      #
+      # Syncing after every deploy makes the secret authoritative. It converges
+      # rather than drifts: the value pushed here is exactly what CFN would
+      # resolve to if it ever did update the resource.
+      - name: Sync the Google client secret into Cognito
+        env:
+          USER_POOL_ID: us-east-1_XNA00QJKs
+          GOOGLE_CLIENT_ID: 1045546247257-fq9g4iv9hsk55bus6gorg0jhk4fvfs0s.apps.googleusercontent.com
+        run: |
+          set -euo pipefail
+          secret=$(aws secretsmanager get-secret-value \
+            --secret-id jeopardy/google-client-secret \
+            --query SecretString --output text)
+          # A placeholder means the real secret was never stored; say so
+          # loudly instead of pushing gibberish that fails at sign-in.
+          case "$secret" in
+            GOCSPX-*) ;;
+            *) echo "::error::jeopardy/google-client-secret is not a Google client secret (still the generated placeholder?). Sign-in will fail with invalid_client until it is set." >&2; exit 1 ;;
+          esac
+          aws cognito-idp update-identity-provider \
+            --user-pool-id "$USER_POOL_ID" \
+            --provider-name Google \
+            --attribute-mapping '{"email":"email","name":"name","username":"sub"}' \
+            --provider-details "$(jq -n --arg s "$secret" --arg c "$GOOGLE_CLIENT_ID" \
+              '{client_id:$c, client_secret:$s, authorize_scopes:"openid email profile"}')" \
+            > /dev/null
+          echo "Cognito Google provider synced from Secrets Manager."
