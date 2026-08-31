@@ -1,0 +1,97 @@
+// Redeeming an invite — this is registration (ADR 0005). Signing in with
+// Google proves who you are; the invite is what makes you a member.
+
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+
+import { useAuth } from '@/auth/AuthProvider';
+import { AccountsUnavailableError, accountApi } from '@/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+
+export default function Join() {
+  const { user, signIn, getToken } = useAuth();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  // An invite link can carry the code, so the common path is one click.
+  const [code, setCode] = useState(params.get('code') ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // Already a member? Nothing to do here.
+    if (user === undefined || user === null) return;
+    void (async () => {
+      const token = await getToken();
+      if (!token) return;
+      try {
+        await accountApi.me(token);
+        void navigate('/stats', { replace: true });
+      } catch {
+        // Not a member yet — stay and let them redeem.
+      }
+    })();
+  }, [user, getToken, navigate]);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) {
+        await signIn();
+        return;
+      }
+      await accountApi.join(token, code.trim());
+      void navigate('/stats', { replace: true });
+    } catch (caught) {
+      setError(
+        caught instanceof AccountsUnavailableError
+          ? 'Accounts are not available right now. Please try again later.'
+          : 'That invite code is not valid. Check it and try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-md py-10">
+      <h2 className="text-2xl font-black tracking-wide text-gold uppercase">Join</h2>
+      <p className="mt-3 text-muted-foreground">
+        Jeopardy! is invite-only. Sign in with Google, then enter your invite code to keep your game
+        history across devices.
+      </p>
+
+      {user === null ? (
+        <Button className="mt-6" onClick={() => void signIn()}>
+          Sign in with Google
+        </Button>
+      ) : (
+        <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
+          <div className="space-y-2">
+            <label className="text-sm font-medium" htmlFor="invite-code">
+              Invite code
+            </label>
+            <Input
+              id="invite-code"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              autoComplete="off"
+              required
+            />
+          </div>
+          {error && (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={busy || !code.trim()}>
+            {busy ? 'Checking…' : 'Redeem invite'}
+          </Button>
+        </form>
+      )}
+    </main>
+  );
+}

@@ -23,8 +23,9 @@ export default tseslint.config(
   },
   {
     // shadcn-generated components export cva variants alongside components;
-    // the settings store exports its hook and defaults alongside the provider.
-    files: ['src/components/ui/**', 'src/settings.tsx'],
+    // the settings and auth providers export their hooks alongside the
+    // provider, which is the standard React context shape.
+    files: ['src/components/ui/**', 'src/settings.tsx', 'src/auth/AuthProvider.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },
