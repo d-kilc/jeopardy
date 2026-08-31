@@ -30,7 +30,7 @@ apps/
           deps.py, matching.py) · migrations/ (Alembic) · scripts/
   mobile/ (planned) React Native / Expo
 infra/    AWS CDK app (S3+CloudFront web, App Runner API, Cognito) — see docs/DEPLOYMENT.md
-docs/     Product roadmap, backlog, architecture notes, ADRs, workflow, deployment
+docs/     Roadmap, backlog, architecture, data model, ADRs, workflow, deployment
 CLAUDE.md Development standards (workflow, quality gates, documentation discipline)
 ```
 

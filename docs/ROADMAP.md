@@ -62,7 +62,10 @@ navigation, and a real-device verification pass. (Epic details in the backlog.)
 
 > **Sequencing note (updated 2026-08-31):** accounts shipped in **v0.6.0**, and with them
 > the app became private and invite-only — there is no anonymous play and no public demo.
-> Next is the AI work (**v0.7.0**), starting with clue read-aloud.
+> **Polish & insight now takes v0.7.0** and the AI phases shift back one (**v0.8.0**):
+> a polished small product beats a rough ambitious one, and the operational rows in that
+> milestone protect data that cannot be recreated. Phase numbers below keep their names for
+> continuity; the milestone table in [BACKLOG.md](BACKLOG.md) is the order of execution.
 >
 > **Earlier note (2026-08-30):** deployment moved ahead of the AI phases — real
 > users first, expensive architecture after. Phase 6's infrastructure track shipped as
@@ -71,7 +74,32 @@ navigation, and a real-device verification pass. (Epic details in the backlog.)
 > **v0.6.0**, and only then the AI phases. Phase numbers below keep their names for
 > continuity; the milestone table in [BACKLOG.md](BACKLOG.md) is the order of execution.
 
-## 📋 Phase 3 — AI opponents
+## 🔜 Polish & insight _(v0.7.0 — next)_
+
+**Goal: the game feels finished, and your history is worth looking at.** Deliberately ahead
+of the AI phases: the product is complete enough to enjoy, and what it lacks is refinement
+and reflection rather than more capability.
+
+- **Operational first.** Confirm and _test_ database backups now that user data is
+  irreplaceable ([ADR 0006](adr/0006-managed-postgres-off-aws.md)), and finally run the
+  real-device pass against the live URL.
+- **The score timeline.** A line graph of your balance through a game — every clue a step,
+  Daily Doubles and Final visible as the big swings. This needs per-clue results persisted
+  first; today only aggregates are stored, so there is nothing to plot. That prerequisite is
+  the real work, and it also unlocks a game detail view and a practice mode later.
+- **Richer stats.** Coryat trend over time, accuracy by clue value, performance by round —
+  the questions "am I improving?" and "where do I fall apart?" that four tiles can't answer.
+- **A better episode picker.** 9,354 episodes behind a list of 150–230 rows per season is a
+  filing cabinet, not an interface. A calendar view with played episodes marked.
+- **Feel.** Spinners and skeletons over "Loading…" text, consistent empty and error states,
+  a 5-second timer preset (the show's real buzzer window — a genuinely different game), and
+  an owner-driven visual pass.
+
+Ideas parked but not committed, in the backlog: practice mode drawn from your own misses,
+streaks, a daily challenge with a leaderboard among invited friends, clue search across the
+full corpus, keyboard-first play, and an accessibility audit.
+
+## 📋 Phase 3 — AI opponents _(v0.8.0)_
 
 **Goal: the trivia-night feeling — you can lose.**
 
