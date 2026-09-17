@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
@@ -33,34 +33,58 @@ function signIn() {
   );
 }
 
+/**
+ * Wraps a fetch stub so the membership check passes. The route guard calls
+ * /api/me (ADR 0007), which is orthogonal to what these tests are asserting —
+ * without this every protected route would render "accounts unavailable".
+ */
+function asMember(impl: (url: string, init?: RequestInit) => unknown) {
+  return vi.fn((url: string, init?: RequestInit) => {
+    if (String(url).includes('/api/me')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+    }
+    return impl(url, init);
+  });
+}
+
 describe('routes', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
     localStorage.clear();
     // The app is private (ADR 0007); these suites test the app behind the gate.
     signIn();
+    vi.stubGlobal(
+      'fetch',
+      asMember(() => Promise.resolve({ ok: true, json: () => Promise.resolve([]) })),
+    );
   });
 
   it('renders the landing page with a Play CTA', async () => {
     renderAt('/');
-    const cta = within(screen.getByRole('main')).getByRole('link', { name: /^play$/i });
+    // The membership check resolves asynchronously, so the first query waits.
+    const cta = within(await screen.findByRole('main')).getByRole('link', { name: /^play$/i });
     expect(cta).toHaveAttribute('href', '/play');
     expect(screen.getByText(/540,000 clues/i)).toBeInTheDocument();
     expect(screen.getByText(/non-commercial/i)).toBeInTheDocument();
   });
 
   it('navigates from landing to the game', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+    vi.stubGlobal(
+      'fetch',
+      asMember(() => Promise.reject(new Error('down'))),
+    );
     const user = userEvent.setup();
     renderAt('/');
-    await user.click(within(screen.getByRole('main')).getByRole('link', { name: /^play$/i }));
+    await user.click(
+      within(await screen.findByRole('main')).getByRole('link', { name: /^play$/i }),
+    );
     expect(await screen.findByText(/couldn’t load the game/i)).toBeInTheDocument();
   });
 
   it('shows the stats empty state with no games', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve([]) }),
+      asMember(() => Promise.resolve({ ok: true, json: () => Promise.resolve([]) })),
     );
     renderAt('/stats');
     expect(await screen.findByText(/no games on the books/i)).toBeInTheDocument();
@@ -87,7 +111,7 @@ describe('routes', () => {
     };
     vi.stubGlobal(
       'fetch',
-      vi.fn((url: string) => {
+      asMember((url: string) => {
         if (String(url).includes('/api/games')) {
           return Promise.resolve({ ok: true, json: () => Promise.resolve([playedGame]) });
         }
@@ -124,11 +148,13 @@ describe('routes', () => {
   it('resets stats from settings behind a confirm', async () => {
     localStorage.setItem('jeopardy.stats.v1', '[{"score":1}]');
     // History is server-side (ADR 0004), so the reset clears the account too.
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204, json: async () => null });
+    const fetchMock = asMember(() =>
+      Promise.resolve({ ok: true, status: 204, json: async () => null }),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     renderAt('/settings');
-    await user.click(screen.getByRole('button', { name: /reset stats…/i }));
+    await user.click(await screen.findByRole('button', { name: /reset stats…/i }));
     await user.click(screen.getByRole('button', { name: /yes, delete everything/i }));
 
     expect(await screen.findByText(/stats cleared/i)).toBeInTheDocument();
@@ -143,26 +169,34 @@ describe('routes', () => {
     // Reporting "cleared" while the server still holds the history would be a
     // lie about a destructive action.
     localStorage.setItem('jeopardy.stats.v1', '[{"score":1}]');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+    vi.stubGlobal(
+      'fetch',
+      asMember(() => Promise.resolve({ ok: false, status: 500 })),
+    );
     const user = userEvent.setup();
     renderAt('/settings');
-    await user.click(screen.getByRole('button', { name: /reset stats…/i }));
+    await user.click(await screen.findByRole('button', { name: /reset stats…/i }));
     await user.click(screen.getByRole('button', { name: /yes, delete everything/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/nothing was deleted/i);
     expect(screen.queryByText(/stats cleared/i)).not.toBeInTheDocument();
   });
 
-  it('shows a themed 404 for unknown paths', () => {
+  it('shows a themed 404 for unknown paths', async () => {
     renderAt('/nope');
     expect(screen.getByText(/\$404/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /back to the board/i })).toHaveAttribute('href', '/');
+    // 404 is not behind the member gate, so it renders before the membership
+    // check settles. Let that land inside the test rather than after teardown.
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/me'), expect.anything()),
+    );
   });
 
   describe('settings page', () => {
-    it('shows defaults with future options disabled', () => {
+    it('shows defaults with future options disabled', async () => {
       renderAt('/settings');
-      expect(screen.getByRole('radio', { name: /single player/i })).toBeChecked();
+      expect(await screen.findByRole('radio', { name: /single player/i })).toBeChecked();
       expect(screen.getByRole('radio', { name: /typing/i })).toBeChecked();
       expect(screen.getByRole('radio', { name: /versus ai opponents/i })).toBeDisabled();
       expect(screen.getByRole('radio', { name: /voice/i })).toBeDisabled();
@@ -170,10 +204,10 @@ describe('routes', () => {
       expect(screen.getByRole('radio', { name: /classic/i })).toBeEnabled();
     });
 
-    it('falls back to defaults on corrupt stored settings', () => {
+    it('falls back to defaults on corrupt stored settings', async () => {
       localStorage.setItem('jeopardy.settings', '{not json');
       renderAt('/settings');
-      expect(screen.getByRole('radio', { name: /single player/i })).toBeChecked();
+      expect(await screen.findByRole('radio', { name: /single player/i })).toBeChecked();
     });
   });
 });

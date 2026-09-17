@@ -32,8 +32,11 @@ a valid token from the pool, so a token alone must never grant access.
 
 **The gate lives on the API, not the frontend.** `/api/board` is an HTTP
 endpoint; hiding a link does not stop a request. The route guard in the web app
-is convenience — it keeps signed-out visitors out of a UI whose every request
-would 401 — and is explicitly not the security boundary.
+is convenience — it keeps non-members out of a UI whose every request would
+fail — and is explicitly not the security boundary. It mirrors the two checks
+above: signing in is not enough to get through it, because an authenticated
+non-member would otherwise land in an app where everything 403s, which reads as
+a broken site rather than a missing invite.
 
 **Applied at the router, not per-endpoint.** The clue router carries the
 dependency, so a new endpoint is private by default. Forgetting to add a

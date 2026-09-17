@@ -107,6 +107,33 @@ describe('joining', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/not valid/i);
   });
 
+  it('lets a freshly redeemed member straight into the app', async () => {
+    // The guard and this page read the same membership state, so redeeming has
+    // to re-check it — a stale 'not a member' would bounce them back here.
+    signedIn();
+    let redeemed = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const path = String(url);
+        if (path.includes('/api/account')) {
+          redeemed = true;
+          return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+        }
+        if (path.includes('/api/me') && !redeemed) {
+          return Promise.resolve({ ok: false, status: 403, json: async () => ({}) });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      }),
+    );
+    renderAt('/join');
+
+    await userEvent.type(await screen.findByLabelText(/invite code/i), 'WELCOME');
+    await userEvent.click(screen.getByRole('button', { name: /redeem invite/i }));
+
+    expect(await screen.findByText(/no games on the books/i)).toBeInTheDocument();
+  });
+
   it('prefills a code carried by an invite link', async () => {
     signedIn();
     vi.stubGlobal(
@@ -142,6 +169,34 @@ describe('the private-app gate', () => {
     );
     renderAt('/stats');
     expect(await screen.findByText(/no games on the books/i)).toBeInTheDocument();
+  });
+
+  // Signed in is not the same as invited: a Google token is free to anyone,
+  // and only a redeemed invite creates an account. Waving a non-member through
+  // would drop them into an app where every request 403s.
+  it.each(['/', '/play', '/episodes', '/stats', '/settings'])(
+    'sends a signed-in visitor without an invite from %s to redeem one',
+    async (path) => {
+      signedIn();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({}) }),
+      );
+      renderAt(path);
+      expect(await screen.findByLabelText(/invite code/i)).toBeInTheDocument();
+    },
+  );
+
+  it('says accounts are unavailable rather than demanding another invite', async () => {
+    // A 503 means we could not tell whether they are a member. Sending them to
+    // /join would blame the visitor for our outage.
+    signedIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) }),
+    );
+    renderAt('/stats');
+    expect(await screen.findByRole('status')).toHaveTextContent(/unavailable right now/i);
   });
 
   it('keeps the join page reachable while signed out', async () => {

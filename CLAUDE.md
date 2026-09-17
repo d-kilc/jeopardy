@@ -92,8 +92,10 @@ Robust, current documentation is an explicit priority for this project.
   reducer actions with unit tests, not component-local state.
 - **Auth** lives in `src/auth/` (PKCE, token lifecycle, `AuthProvider`). Components ask for
   `user`/`getToken`, never for raw tokens; `api.ts` gets its token through
-  `setTokenProvider` so it stays React-free. The `RequireAuth` guard is convenience — the
-  API is the security boundary, so never rely on a hidden route.
+  `setTokenProvider` so it stays React-free. The `RequireMember` guard checks **membership**
+  (`useAuth().membership`), not merely that someone is signed in — a Google token is free to
+  anyone, and only a redeemed invite creates an account. It is still convenience, not
+  security: the API is the boundary, so never rely on a hidden route.
 - **Game history is server-side** (`game/history.ts`, `useHistory`). `game/stats.ts` keeps
   the pure summarizing helpers; its localStorage store now only holds pre-accounts games
   awaiting import. Don't add new writes to it.

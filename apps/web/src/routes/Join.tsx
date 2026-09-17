@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export default function Join() {
-  const { user, signIn, getToken } = useAuth();
+  const { user, signIn, getToken, membership: status, recheckMembership: recheck } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   // An invite link can carry the code, so the common path is one click.
@@ -18,20 +18,10 @@ export default function Join() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Already a member? Nothing to do here.
   useEffect(() => {
-    // Already a member? Nothing to do here.
-    if (user === undefined || user === null) return;
-    void (async () => {
-      const token = await getToken();
-      if (!token) return;
-      try {
-        await accountApi.me(token);
-        void navigate('/stats', { replace: true });
-      } catch {
-        // Not a member yet — stay and let them redeem.
-      }
-    })();
-  }, [user, getToken, navigate]);
+    if (status === 'member') void navigate('/stats', { replace: true });
+  }, [status, navigate]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -44,6 +34,9 @@ export default function Join() {
         return;
       }
       await accountApi.join(token, code.trim());
+      // Re-check rather than assuming: the guard reads the same hook, so a
+      // stale 'not-a-member' would bounce them straight back here.
+      recheck();
       void navigate('/stats', { replace: true });
     } catch (caught) {
       setError(

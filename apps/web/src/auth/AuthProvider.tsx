@@ -7,7 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { setTokenProvider } from '@/api';
+import { AccountsUnavailableError, NotInvitedError, accountApi, setTokenProvider } from '@/api';
 import { authorizeUrl, logoutUrl } from './config';
 import { challengeFor, createState, createVerifier, rememberHandshake } from './pkce';
 import * as tokens from './tokens';
@@ -17,6 +17,14 @@ export interface SignedInUser {
   name: string | null;
 }
 
+/**
+ * Signed in and a member are different states (ADR 0007): anyone with a Google
+ * account can get a token, but only a redeemed invite creates an account.
+ * Conflating them drops an authenticated non-member into an app where every
+ * request 403s, which reads as "the site is broken".
+ */
+export type Membership = 'unknown' | 'member' | 'not-a-member' | 'signed-out' | 'unavailable';
+
 export interface AuthState {
   /** null when signed out; undefined while restoring on first paint. */
   user: SignedInUser | null | undefined;
@@ -25,6 +33,10 @@ export interface AuthState {
   /** A valid ID token, refreshing if needed. null when signed out. */
   getToken: () => Promise<string | null>;
   onSignedIn: (stored: tokens.StoredTokens) => void;
+  /** Checked once per sign-in here, not per navigation. */
+  membership: Membership;
+  /** Call after redeeming an invite, so the guard sees the new state. */
+  recheckMembership: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -37,6 +49,8 @@ function toUser(idToken: string): SignedInUser | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [stored, setStored] = useState<tokens.StoredTokens | null | undefined>(undefined);
+  const [membership, setMembership] = useState<Membership>('unknown');
+  const [membershipNonce, setMembershipNonce] = useState(0);
 
   useEffect(() => {
     setStored(tokens.load());
@@ -88,6 +102,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setTokenProvider(null);
   }, [getToken]);
 
+  const recheckMembership = useCallback(() => setMembershipNonce((n) => n + 1), []);
+
+  useEffect(() => {
+    if (stored === undefined) return;
+    if (stored === null) {
+      setMembership('signed-out');
+      return;
+    }
+    let cancelled = false;
+    setMembership('unknown');
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) {
+          if (!cancelled) setMembership('signed-out');
+          return;
+        }
+        await accountApi.me(token);
+        if (!cancelled) setMembership('member');
+      } catch (error) {
+        if (cancelled) return;
+        // 403 is the expected answer for someone who hasn't redeemed an
+        // invite — information, not a failure.
+        if (error instanceof NotInvitedError) setMembership('not-a-member');
+        else if (error instanceof AccountsUnavailableError) setMembership('unavailable');
+        else setMembership('unavailable');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [stored, getToken, membershipNonce]);
+
   const value = useMemo<AuthState>(
     () => ({
       user: stored === undefined ? undefined : stored ? toUser(stored.idToken) : null,
@@ -95,8 +142,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       getToken,
       onSignedIn,
+      membership,
+      recheckMembership,
     }),
-    [stored, signIn, signOut, getToken, onSignedIn],
+    [stored, signIn, signOut, getToken, onSignedIn, membership, recheckMembership],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
