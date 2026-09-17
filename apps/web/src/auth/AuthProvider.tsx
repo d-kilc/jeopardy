@@ -84,7 +84,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async () => {
     const verifier = createVerifier();
     const state = createState();
-    rememberHandshake(verifier, state);
+    // Where they are now, so the round trip through Cognito can put them back.
+    // An invite link is the case that matters: its code lives in the query
+    // string, and a new invitee is by definition not signed in yet.
+    rememberHandshake(verifier, state, window.location.pathname + window.location.search);
     window.location.assign(authorizeUrl(await challengeFor(verifier), state));
   }, []);
 

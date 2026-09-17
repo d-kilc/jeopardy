@@ -40,9 +40,33 @@ describe('PKCE', () => {
   it('clears the handshake as it reads it', () => {
     // A verifier left behind is a replay opportunity.
     rememberHandshake('v', 's');
-    expect(takeHandshake()).toEqual({ verifier: 'v', state: 's' });
-    expect(takeHandshake()).toEqual({ verifier: null, state: null });
+    expect(takeHandshake()).toEqual({ verifier: 'v', state: 's', returnTo: null });
+    expect(takeHandshake()).toEqual({ verifier: null, state: null, returnTo: null });
   });
+
+  it('carries the return destination across the round trip', () => {
+    // Sign-in is a full-page trip to Cognito. An invite link keeps its code in
+    // the query string, and a new invitee is by definition not signed in yet,
+    // so losing this means losing the code.
+    rememberHandshake('v', 's', '/join?code=WELCOME');
+    expect(takeHandshake().returnTo).toBe('/join?code=WELCOME');
+  });
+
+  it('forgets a stale destination from an earlier attempt', () => {
+    rememberHandshake('v', 's', '/join?code=OLD');
+    rememberHandshake('v2', 's2');
+    expect(takeHandshake().returnTo).toBeNull();
+  });
+
+  it.each(['https://evil.example/steal', '//evil.example/steal', 'javascript:alert(1)'])(
+    'refuses %s as a return destination',
+    (hostile) => {
+      // This value is handed to navigate(), so anything but a same-origin path
+      // would turn sign-in into an open redirect.
+      rememberHandshake('v', 's', hostile);
+      expect(takeHandshake().returnTo).toBeNull();
+    },
+  );
 
   it('generates unpredictable state values', () => {
     const states = new Set(Array.from({ length: 20 }, () => createState()));

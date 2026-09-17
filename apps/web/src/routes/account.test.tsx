@@ -80,6 +80,40 @@ describe('the sign-in callback', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('returns an invitee to the link they arrived on, code intact', async () => {
+    // The bug this covers: sign-in is a full-page trip to Cognito, so an
+    // invite link's ?code= was dropped and the new member landed on an empty
+    // form — the one case the prefill was written for.
+    sessionStorage.setItem('jeopardy.auth.verifier', 'our-verifier');
+    sessionStorage.setItem('jeopardy.auth.state', 'our-state');
+    sessionStorage.setItem('jeopardy.auth.returnTo', '/join?code=WELCOME');
+    const payload = btoa(
+      JSON.stringify({ sub: 'google_1', email: 'new@example.com', name: 'New', exp: 1 }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (String(url).includes('/oauth2/token')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id_token: `header.${payload}.sig`,
+              refresh_token: 'r',
+              expires_in: 3600,
+            }),
+          });
+        }
+        // Signed in, but no invite redeemed yet.
+        return Promise.resolve({ ok: false, status: 403, json: async () => ({}) });
+      }),
+    );
+
+    renderAt('/auth/callback?code=abc&state=our-state');
+
+    expect(await screen.findByLabelText(/invite code/i)).toHaveValue('WELCOME');
+  });
+
   it('reports a refused sign-in', async () => {
     renderAt('/auth/callback?error=access_denied');
     expect(await screen.findByText(/cancelled or refused/i)).toBeInTheDocument();

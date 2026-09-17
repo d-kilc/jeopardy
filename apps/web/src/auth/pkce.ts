@@ -5,6 +5,7 @@
 
 const VERIFIER_KEY = 'jeopardy.auth.verifier';
 const STATE_KEY = 'jeopardy.auth.state';
+const RETURN_KEY = 'jeopardy.auth.returnTo';
 
 function base64Url(bytes: Uint8Array): string {
   let binary = '';
@@ -29,17 +30,39 @@ export async function challengeFor(verifier: string): Promise<string> {
  * exchanged. A leftover verifier is a replay opportunity, so `take` removes as
  * it reads.
  */
-export function rememberHandshake(verifier: string, state: string): void {
+export function rememberHandshake(verifier: string, state: string, returnTo?: string): void {
   sessionStorage.setItem(VERIFIER_KEY, verifier);
   sessionStorage.setItem(STATE_KEY, state);
+  // Sign-in is a full-page trip to Cognito, so anything the URL was carrying —
+  // an invite code, most of all — is gone unless it rides along here.
+  if (returnTo) sessionStorage.setItem(RETURN_KEY, returnTo);
+  else sessionStorage.removeItem(RETURN_KEY);
 }
 
-export function takeHandshake(): { verifier: string | null; state: string | null } {
+/**
+ * Only a same-origin path is allowed back.
+ *
+ * This value is read out of storage and handed to `navigate`, so accepting an
+ * absolute URL (or a protocol-relative `//host`) would turn sign-in into an
+ * open redirect — the classic way a login flow becomes a phishing hop.
+ */
+function samePath(value: string | null): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return null;
+  return value;
+}
+
+export function takeHandshake(): {
+  verifier: string | null;
+  state: string | null;
+  returnTo: string | null;
+} {
   const verifier = sessionStorage.getItem(VERIFIER_KEY);
   const state = sessionStorage.getItem(STATE_KEY);
+  const returnTo = samePath(sessionStorage.getItem(RETURN_KEY));
   sessionStorage.removeItem(VERIFIER_KEY);
   sessionStorage.removeItem(STATE_KEY);
-  return { verifier, state };
+  sessionStorage.removeItem(RETURN_KEY);
+  return { verifier, state, returnTo };
 }
 
 export function createState(): string {

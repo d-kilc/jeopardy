@@ -22,7 +22,7 @@ export default function AuthCallback() {
 
     const code = params.get('code');
     const returnedState = params.get('state');
-    const { verifier, state } = takeHandshake();
+    const { verifier, state, returnTo } = takeHandshake();
 
     if (params.get('error')) {
       setError('Sign-in was cancelled or refused.');
@@ -42,7 +42,7 @@ export default function AuthCallback() {
     exchangeCode(code, verifier)
       .then((tokens) => {
         onSignedIn(tokens);
-        void navigate('/', { replace: true });
+        void navigate(returnTo ?? '/', { replace: true });
       })
       .catch(() => setError('Could not complete sign-in. Please try again.'));
   }, [params, navigate, onSignedIn]);
