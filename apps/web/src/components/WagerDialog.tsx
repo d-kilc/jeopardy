@@ -38,7 +38,10 @@ export default function WagerDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const amount = Number(raw);
-  const valid = Number.isInteger(amount) && amount >= min && amount <= max;
+  // An empty box is not a wager. `Number('')` is 0, which is a legal Final
+  // wager, so submitting untouched silently staked $0 while the field appeared
+  // to read the maximum — that was only ever the placeholder.
+  const valid = raw.trim() !== '' && Number.isInteger(amount) && amount >= min && amount <= max;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -65,6 +68,9 @@ export default function WagerDialog({
           Your score: {formatMoney(score)}. Wager between {formatMoney(min)} and {formatMoney(max)}.
         </p>
         <form className="flex items-center gap-2" onSubmit={handleSubmit}>
+          {/* The placeholder is a prompt, not the maximum: a bare number there
+              reads as a filled-in value, which is how an untouched field looked
+              like a real wager. */}
           <Input
             autoFocus
             type="number"
@@ -74,7 +80,7 @@ export default function WagerDialog({
             step={1}
             value={raw}
             onChange={(event) => setRaw(event.target.value)}
-            placeholder={String(max)}
+            placeholder="Enter an amount"
             aria-label="Your wager"
             className="flex-1"
           />

@@ -20,5 +20,8 @@ export interface ClueResult {
 }
 
 export function formatMoney(amount: number): string {
+  // `-0 < 0` is false, so negative zero slips past the sign branch and then
+  // prints its own sign: "$-0". It arises for real — a $0 Final wager lost.
+  if (Object.is(amount, -0)) return '$0';
   return amount < 0 ? `-$${Math.abs(amount).toLocaleString()}` : `$${amount.toLocaleString()}`;
 }
