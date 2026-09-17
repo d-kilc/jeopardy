@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { AccountsUnavailableError, accountApi } from '@/api';
+import Pending from '@/components/Pending';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -67,9 +68,7 @@ export default function Join() {
         // Neither branch is honest yet. Showing the code form here is what made
         // a signed-in member see "enter your invite code" for a beat before the
         // redirect landed — `undefined` is "we have not looked", not "signed in".
-        <p className="mt-6 text-muted-foreground" role="status">
-          Checking your invite…
-        </p>
+        <Pending className="mt-6 text-muted-foreground">Checking your invite…</Pending>
       ) : user === null ? (
         <Button className="mt-6" onClick={() => void signIn()}>
           Sign in with Google

@@ -290,6 +290,34 @@ describe('the private-app gate', () => {
     expect(meCalls).toHaveLength(1);
   });
 
+  it('says what it is doing when the membership check is slow', async () => {
+    // A cold API start should read as "working on it", not as a blank page.
+    signedIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (String(url).includes('/api/me')) return new Promise(() => {}); // never answers
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      }),
+    );
+    renderAt('/stats');
+    expect(await screen.findByText(/checking your account/i)).toBeInTheDocument();
+  });
+
+  it('stays quiet while the membership check is quick', async () => {
+    // The usual case answers in well under the delay. Announcing it would
+    // trade the blank frame for a flashed one.
+    signedIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }),
+    );
+    renderAt('/stats');
+    expect(screen.queryByText(/checking your account/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/no games on the books/i)).toBeInTheDocument();
+    expect(screen.queryByText(/checking your account/i)).not.toBeInTheDocument();
+  });
+
   it('keeps the join page reachable while signed out', async () => {
     renderAt('/join');
     expect(await screen.findByRole('button', { name: /sign in with google/i })).toBeInTheDocument();

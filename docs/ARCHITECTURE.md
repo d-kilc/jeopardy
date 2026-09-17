@@ -131,7 +131,10 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
   `sub`, so a token refresh (which swaps the token but not the person) does not re-run it and
   blank the page. It distinguishes signed-out from signed-in-but-uninvited from "we could not
   tell": a 503 shows an unavailable notice rather than blaming the visitor for an outage, and
-  no route (`/join` included) renders a decision while the answer is still unknown.
+  no route (`/join` included) renders a decision while the answer is still unknown. That
+  unknown window costs a round trip, so it renders through `components/Pending.tsx`, which
+  stays silent for 250ms and only then says what it is doing — quick checks pass unremarked,
+  a cold API start reads as working rather than broken.
   This is convenience, not security — `/api/board` is an HTTP endpoint, and the API is the
   boundary.
 - **Persistence**: settings stay in a versioned localStorage store (`settings.tsx`, behind

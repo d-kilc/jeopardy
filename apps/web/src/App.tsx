@@ -9,6 +9,7 @@ import Landing from '@/routes/Landing';
 import NotFound from '@/routes/NotFound';
 import Play from '@/routes/Play';
 import Stats from '@/routes/Stats';
+import Pending from '@/components/Pending';
 import SettingsPage from '@/routes/SettingsPage';
 
 /**
@@ -30,7 +31,9 @@ function RequireMember({ children }: { children: React.ReactNode }) {
 
   // Still checking — redirecting here would bounce a member to /join on every
   // page load, and rendering the app would flash content they may not have.
-  if (status === 'unknown') return null;
+  // The check costs a round trip, so a slow one gets a word rather than a
+  // blank page that reads as broken.
+  if (status === 'unknown') return <Pending>Checking your account…</Pending>;
 
   if (status === 'member') return <>{children}</>;
 
