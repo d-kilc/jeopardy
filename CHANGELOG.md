@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/d-kilc/jeopardy/compare/v0.6.0...v0.7.0) (2026-09-17)
+
+
+### Features
+
+* "Close enough" — let the player overrule a wrong judgment ([#60](https://github.com/d-kilc/jeopardy/issues/60)) ([dbc940b](https://github.com/d-kilc/jeopardy/commit/dbc940bdd3ac6bcde3240f73b0fe92241a8822f8))
+
+
+### Bug Fixes
+
+* gate routes on membership, not merely on being signed in ([#58](https://github.com/d-kilc/jeopardy/issues/58)) ([e83deae](https://github.com/d-kilc/jeopardy/commit/e83deaed0245e3fcc126984cf255f72014211fe7))
+
 ## [0.6.0](https://github.com/d-kilc/jeopardy/compare/v0.5.0...v0.6.0) (2026-08-31)
 
 
