@@ -13,6 +13,9 @@ interface SummaryProps {
 }
 
 function outcome(result: ClueResult): string {
+  // An overruled answer counts, but the review should not pretend the matcher
+  // agreed — that is the difference between a stat and a flattering one.
+  if (result.overridden) return '✓ close enough';
   if (result.correct) return '✓';
   if (result.guess === null) return result.delta < 0 ? '✗ no answer' : '— passed';
   return `✗ you said “${result.guess}”`;

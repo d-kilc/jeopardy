@@ -205,6 +205,7 @@ export default function Play() {
           sounds={settings.sounds}
           result={state.results[active.clue.id]}
           onResolve={(result) => dispatch({ type: 'clueResolved', result })}
+          onOverride={() => dispatch({ type: 'answerOverridden', clueId: active.clue.id })}
           onClose={closeClueAndRefocus}
         />
       )}
@@ -232,6 +233,7 @@ export default function Play() {
           sounds={settings.sounds}
           result={state.results[finalAsClue.id]}
           onResolve={(result) => dispatch({ type: 'finalResolved', result })}
+          onOverride={() => dispatch({ type: 'answerOverridden', clueId: finalAsClue.id })}
           onClose={() => dispatch({ type: 'finalClosed' })}
         />
       )}

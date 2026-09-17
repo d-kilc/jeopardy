@@ -145,6 +145,37 @@ describe('App', () => {
     expect(screen.getByText(/final jeopardy! was skipped/i)).toBeInTheDocument();
   });
 
+  it('counts a wrong answer as correct when the player says close enough', async () => {
+    // The whole point of the button: the matcher misses a legitimate answer,
+    // and overruling it has to swing the score and carry into the summary.
+    mockApi([
+      { correct: false, score: 61, correct_response: 'Abraham Lincoln' },
+      { correct: false, score: 10, correct_response: 'Newton' },
+    ]);
+    const user = userEvent.setup();
+    renderAt('/play');
+
+    await user.click(await screen.findByRole('button', { name: /presidents for \$200/i }));
+    await user.type(screen.getByLabelText(/your answer/i), 'honest abe');
+    await user.click(screen.getByRole('button', { name: /^answer$/i }));
+    expect(await screen.findByText(/sorry, the correct response/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /close enough/i }));
+    expect(await screen.findByText(/counted as correct/i)).toBeInTheDocument();
+    // −$200 reversed and +$200 awarded: a swing of twice the stake.
+    expect(screen.getByText('$200')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+
+    // Round 2: miss the only clue, leaving −$200 so final is skipped and the
+    // summary renders.
+    await user.click(await screen.findByRole('button', { name: /science for \$400/i }));
+    await answerClue(user, 'einstein');
+    expect(await screen.findByText(/final score: -\$200/i)).toBeInTheDocument();
+    expect(screen.getByText(/close enough/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 of 2 answered correctly/i)).toBeInTheDocument();
+  });
+
   it('plays final jeopardy with a wager', async () => {
     mockApi([
       { correct: true, score: 95, correct_response: 'Abraham Lincoln' },
