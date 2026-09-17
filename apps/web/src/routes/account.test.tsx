@@ -114,6 +114,25 @@ describe('the sign-in callback', () => {
     expect(await screen.findByLabelText(/invite code/i)).toHaveValue('WELCOME');
   });
 
+  it('remembers where the invitee was before leaving for Cognito', async () => {
+    // The other half of the fix, and the half that was actually missing: the
+    // callback can only return somewhere if sign-in wrote it down first. A test
+    // that seeds sessionStorage by hand would pass with this link broken.
+    const assign = vi.fn();
+    vi.stubGlobal('location', {
+      origin: 'http://localhost:5173',
+      pathname: '/join',
+      search: '?code=WELCOME',
+      assign,
+    });
+    renderAt('/join?code=WELCOME');
+
+    await userEvent.click(await screen.findByRole('button', { name: /sign in with google/i }));
+
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(sessionStorage.getItem('jeopardy.auth.returnTo')).toBe('/join?code=WELCOME');
+  });
+
   it('reports a refused sign-in', async () => {
     renderAt('/auth/callback?error=access_denied');
     expect(await screen.findByText(/cancelled or refused/i)).toBeInTheDocument();
