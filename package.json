@@ -29,7 +29,7 @@
     "data:ingest": "uv run --project apps/api python apps/api/scripts/ingest_data.py"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2",
+    "concurrently": "^10.0.5",
     "lefthook": "^2.1.12",
     "prettier": "^3.5.3"
   }
