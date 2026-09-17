@@ -116,7 +116,10 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
   switched via a matchMedia hook so only one board exists in the accessibility tree.
 - **Game state**: one pure reducer (`game/reducer.ts`) drives the entire play flow
   (board → wager → clue → rounds → final → summary); components dispatch actions and stay
-  presentation-focused. State is client-side until Phase 3's server sessions.
+  presentation-focused. State is client-side until Phase 3's server sessions. Scoring
+  corrections go through it too: `answerOverridden` ("Close enough") reverses a wrong
+  judgment the player disagrees with, rewriting the review entry as well as the board result
+  so the summary and the recorded stats follow from one change.
 - **Auth** (`src/auth/`): authorization code + PKCE against the Cognito hosted UI.
   `pkce.ts` generates a per-attempt verifier and state (sessionStorage, removed as read —
   a leftover verifier is a replay opportunity); `AuthCallback` verifies the returned state

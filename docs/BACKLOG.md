@@ -93,13 +93,19 @@ Shipped: the golden judging test set (`apps/api/tests/golden_judgments.py` — t
 contract; grow it with every surprising judgment, and rule/threshold changes must keep it
 green) and number-aware judging (`numbers.py`: spelled numbers ↔ digits incl. year styles
 like "fourteen ninety-two", ordinals ↔ 1st/first, thousands separators) plus initialism
-matching ("FDR" for "Franklin D. Roosevelt"). Remaining:
+matching ("FDR" for "Franklin D. Roosevelt"). Also **"Close enough"**: the player can
+overrule a wrong judgment from the clue modal, which reverses the loss and awards the stake
+(a swing of twice the stake) through the `answerOverridden` reducer action. It is offered
+only on a judged wrong answer — a pass has nothing to overrule — and the result is marked
+`overridden` so the modal says "Counted as correct" and the summary says "close enough"
+rather than pretending the matcher agreed. An overruled answer counts as right in the Coryat
+and the category tallies, which is the point. Remaining:
 
 | Pri | Size | Item                                | Notes                                                                                                                                                                                                                                                                                                                |
 | --- | ---- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P2  | S    | Require question phrasing (setting) | New settings toggle (default off, preserving today's lenient behavior): when on, a response must begin with interrogative framing ("what/who/where/when is/are/was/were…") or it is judged incorrect, like the show. Judge API gains a strictness flag; the clue modal surfaces why an unframed answer was rejected. |
 | P2  | M    | "More specific" flow                | When guess matches a _part_ of a multi-part answer (surname of ambiguous family), re-prompt instead of judging wrong — the show does this.                                                                                                                                                                           |
-| P2  | S    | Judgment telemetry                  | Log (locally) every judgment with score; review borderline band (80–92) to tune threshold.                                                                                                                                                                                                                           |
+| P2  | S    | Judgment telemetry                  | Log (locally) every judgment with score; review borderline band (80–92) to tune threshold. "Close enough" overrides are the highest-signal rows here — each one is a judgment the matcher got wrong, already labelled by the player.                                                                                 |
 | P2  | M    | Semantic fallback (stretch)         | Embedding similarity for synonym cases token matching can't catch ("car" vs "automobile" when not annotated). Only if telemetry shows it matters.                                                                                                                                                                    |
 
 ## Epic: Developer experience & CI
