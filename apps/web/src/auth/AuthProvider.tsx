@@ -4,10 +4,18 @@
 // expiry, and hand a fresh token to the API client on demand. Components ask
 // for `account`, never for tokens.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 
-import { AccountsUnavailableError, NotInvitedError, accountApi, setTokenProvider } from '@/api';
+import { NotInvitedError, accountApi, setTokenProvider } from '@/api';
 import { authorizeUrl, logoutUrl } from './config';
 import { challengeFor, createState, createVerifier, rememberHandshake } from './pkce';
 import * as tokens from './tokens';
@@ -104,36 +112,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const recheckMembership = useCallback(() => setMembershipNonce((n) => n + 1), []);
 
+  // Membership belongs to the *person*, not the token. Keying the check on the
+  // account subject is what keeps an hourly token refresh — which replaces the
+  // token while `sub` stays put — from re-running the check and blanking the
+  // app behind the guard.
+  const subject = useMemo(() => {
+    if (stored === undefined) return undefined;
+    return stored ? (tokens.readClaims(stored.idToken)?.sub ?? null) : null;
+  }, [stored]);
+
+  // Read through a ref so refreshing a token does not re-fire the effect: this
+  // wants the current way to get a token, not a reason to ask again.
+  const getTokenRef = useRef(getToken);
   useEffect(() => {
-    if (stored === undefined) return;
-    if (stored === null) {
+    getTokenRef.current = getToken;
+  }, [getToken]);
+
+  /** The subject the current answer describes, so a different one invalidates it. */
+  const answeredFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (subject === undefined) return;
+    if (subject === null) {
+      answeredFor.current = null;
       setMembership('signed-out');
       return;
     }
+    // Someone else signed in — the previous answer is about the wrong person.
+    // An explicit re-check (redeeming an invite) keeps the old answer on screen
+    // rather than flashing the guard back to 'unknown'.
+    if (answeredFor.current !== subject) setMembership('unknown');
+
     let cancelled = false;
-    setMembership('unknown');
     void (async () => {
       try {
-        const token = await getToken();
+        const token = await getTokenRef.current();
         if (!token) {
           if (!cancelled) setMembership('signed-out');
           return;
         }
         await accountApi.me(token);
-        if (!cancelled) setMembership('member');
+        if (cancelled) return;
+        answeredFor.current = subject;
+        setMembership('member');
       } catch (error) {
         if (cancelled) return;
+        answeredFor.current = subject;
         // 403 is the expected answer for someone who hasn't redeemed an
-        // invite — information, not a failure.
-        if (error instanceof NotInvitedError) setMembership('not-a-member');
-        else if (error instanceof AccountsUnavailableError) setMembership('unavailable');
-        else setMembership('unavailable');
+        // invite — information, not a failure. Anything else means we could
+        // not tell, which must not read as "you are not welcome".
+        setMembership(error instanceof NotInvitedError ? 'not-a-member' : 'unavailable');
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [stored, getToken, membershipNonce]);
+  }, [subject, membershipNonce]);
 
   const value = useMemo<AuthState>(
     () => ({

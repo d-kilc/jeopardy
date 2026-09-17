@@ -23,6 +23,11 @@ export default function Join() {
     if (status === 'member') void navigate('/stats', { replace: true });
   }, [status, navigate]);
 
+  // Hold the page until we know which of the two branches applies: who they
+  // are, and — once signed in — whether they already have an account. A member
+  // is on their way to /stats, so the form would only ever flash at them.
+  const resolving = user === undefined || status === 'unknown' || status === 'member';
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
@@ -57,7 +62,14 @@ export default function Join() {
         history across devices.
       </p>
 
-      {user === null ? (
+      {resolving ? (
+        // Neither branch is honest yet. Showing the code form here is what made
+        // a signed-in member see "enter your invite code" for a beat before the
+        // redirect landed — `undefined` is "we have not looked", not "signed in".
+        <p className="mt-6 text-muted-foreground" role="status">
+          Checking your invite…
+        </p>
+      ) : user === null ? (
         <Button className="mt-6" onClick={() => void signIn()}>
           Sign in with Google
         </Button>

@@ -127,9 +127,11 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
   access for the life of the refresh token; a cookie-based BFF is the upgrade path) is
   documented in `tokens.ts`.
 - **Route guard**: `RequireMember` in `App.tsx` sends non-members to `/join`. It reads the
-  membership state `AuthProvider` resolves once per sign-in (one `/api/me` call, not one per
-  navigation), so it distinguishes signed-out from signed-in-but-uninvited from "we could not
-  tell" — a 503 shows an unavailable notice rather than blaming the visitor for an outage.
+  membership state `AuthProvider` resolves per account — the check is keyed on the token's
+  `sub`, so a token refresh (which swaps the token but not the person) does not re-run it and
+  blank the page. It distinguishes signed-out from signed-in-but-uninvited from "we could not
+  tell": a 503 shows an unavailable notice rather than blaming the visitor for an outage, and
+  no route (`/join` included) renders a decision while the answer is still unknown.
   This is convenience, not security — `/api/board` is an HTTP endpoint, and the API is the
   boundary.
 - **Persistence**: settings stay in a versioned localStorage store (`settings.tsx`, behind
