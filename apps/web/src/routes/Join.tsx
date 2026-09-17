@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export default function Join() {
-  const { user, signIn, getToken, membership: status, recheckMembership: recheck } = useAuth();
+  const { user, signIn, getToken, membership: status, confirmMember } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   // An invite link can carry the code, so the common path is one click.
@@ -39,9 +39,10 @@ export default function Join() {
         return;
       }
       await accountApi.join(token, code.trim());
-      // Re-check rather than assuming: the guard reads the same hook, so a
-      // stale 'not-a-member' would bounce them straight back here.
-      recheck();
+      // The server just created the account, so this is the answer, not a
+      // guess. Re-asking would leave a stale 'not-a-member' in place while the
+      // request flew, and the guard would bounce them straight back here.
+      confirmMember();
       void navigate('/stats', { replace: true });
     } catch (caught) {
       setError(

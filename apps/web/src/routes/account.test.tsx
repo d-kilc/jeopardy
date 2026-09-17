@@ -131,6 +131,40 @@ describe('joining', () => {
     await userEvent.type(await screen.findByLabelText(/invite code/i), 'WELCOME');
     await userEvent.click(screen.getByRole('button', { name: /redeem invite/i }));
 
+    // No bounce on the way: the guard must not send them back to /join while a
+    // stale "not a member" is still on the books.
+    expect(screen.queryByLabelText(/invite code/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/no games on the books/i)).toBeInTheDocument();
+  });
+
+  it('does not bounce back to /join while a re-check is still in flight', async () => {
+    // The join response is the answer — the server just created the account.
+    // Asking again and leaving the stale "not a member" in place means the
+    // guard turns them around mid-redirect. Instant mocks hide this, so the
+    // re-check here hangs the way a real network call would.
+    signedIn();
+    let redeemed = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const path = String(url);
+        if (path.includes('/api/account')) {
+          redeemed = true;
+          return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+        }
+        if (path.includes('/api/me')) {
+          if (!redeemed) return Promise.resolve({ ok: false, status: 403, json: async () => ({}) });
+          return new Promise(() => {}); // in flight, and staying that way
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      }),
+    );
+    renderAt('/join');
+
+    await userEvent.type(await screen.findByLabelText(/invite code/i), 'WELCOME');
+    await userEvent.click(screen.getByRole('button', { name: /redeem invite/i }));
+
+    expect(screen.queryByLabelText(/invite code/i)).not.toBeInTheDocument();
     expect(await screen.findByText(/no games on the books/i)).toBeInTheDocument();
   });
 

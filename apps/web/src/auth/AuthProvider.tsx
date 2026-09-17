@@ -43,8 +43,13 @@ export interface AuthState {
   onSignedIn: (stored: tokens.StoredTokens) => void;
   /** Checked once per sign-in here, not per navigation. */
   membership: Membership;
-  /** Call after redeeming an invite, so the guard sees the new state. */
-  recheckMembership: () => void;
+  /**
+   * Record that the caller is now a member. The join endpoint returning an
+   * account *is* the answer — the server just created the row — so asking
+   * again would only leave a stale "not a member" in place long enough for
+   * the guard to turn them around mid-redirect.
+   */
+  confirmMember: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -58,7 +63,6 @@ function toUser(idToken: string): SignedInUser | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [stored, setStored] = useState<tokens.StoredTokens | null | undefined>(undefined);
   const [membership, setMembership] = useState<Membership>('unknown');
-  const [membershipNonce, setMembershipNonce] = useState(0);
 
   useEffect(() => {
     setStored(tokens.load());
@@ -110,8 +114,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setTokenProvider(null);
   }, [getToken]);
 
-  const recheckMembership = useCallback(() => setMembershipNonce((n) => n + 1), []);
-
   // Membership belongs to the *person*, not the token. Keying the check on the
   // account subject is what keeps an hourly token refresh — which replaces the
   // token while `sub` stays put — from re-running the check and blanking the
@@ -139,8 +141,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     // Someone else signed in — the previous answer is about the wrong person.
-    // An explicit re-check (redeeming an invite) keeps the old answer on screen
-    // rather than flashing the guard back to 'unknown'.
     if (answeredFor.current !== subject) setMembership('unknown');
 
     let cancelled = false;
@@ -167,7 +167,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [subject, membershipNonce]);
+  }, [subject]);
+
+  const confirmMember = useCallback(() => {
+    if (subject === undefined || subject === null) return;
+    answeredFor.current = subject;
+    setMembership('member');
+  }, [subject]);
 
   const value = useMemo<AuthState>(
     () => ({
@@ -177,9 +183,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       getToken,
       onSignedIn,
       membership,
-      recheckMembership,
+      confirmMember,
     }),
-    [stored, signIn, signOut, getToken, onSignedIn, membership, recheckMembership],
+    [stored, signIn, signOut, getToken, onSignedIn, membership, confirmMember],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
