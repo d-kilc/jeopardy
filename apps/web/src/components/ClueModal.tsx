@@ -28,6 +28,8 @@ interface ClueModalProps {
   /** Play sound effects on resolution. */
   sounds?: boolean;
   onResolve: (result: ClueResult) => void;
+  /** "Close enough" — the player overrules a wrong judgment. */
+  onOverride: () => void;
   onClose: () => void;
 }
 
@@ -41,6 +43,7 @@ export default function ClueModal({
   timerSeconds = 0,
   sounds = false,
   onResolve,
+  onOverride,
   onClose,
 }: ClueModalProps) {
   const [guess, setGuess] = useState('');
@@ -176,7 +179,10 @@ export default function ClueModal({
               </p>
             ) : result.correct ? (
               <p className="font-bold text-green-400">
-                Correct! “{result.correctResponse}” — {formatMoney(result.delta)}
+                {/* Say which of the two it was: the matcher agreeing and the
+                    player overruling it are different things. */}
+                {result.overridden ? 'Counted as correct.' : 'Correct!'} “{result.correctResponse}”
+                — {formatMoney(result.delta)}
               </p>
             ) : (
               <p className="font-bold text-red-400">
@@ -185,6 +191,19 @@ export default function ClueModal({
               </p>
             )}
             <DialogFooter>
+              {/* Matching is fuzzy and sometimes wrong. A pass is not
+                  overrulable — there was no answer to judge. */}
+              {!result.correct && result.guess !== null && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    playCorrect(sounds);
+                    onOverride();
+                  }}
+                >
+                  Close enough
+                </Button>
+              )}
               <Button autoFocus onClick={onClose}>
                 Continue
               </Button>

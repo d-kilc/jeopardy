@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Clue } from '@/api';
 import type { ClueResult } from '@/game/types';
@@ -46,6 +47,7 @@ describe('ClueModal timer', () => {
         result={undefined}
         timerSeconds={timerSeconds}
         onResolve={onResolve}
+        onOverride={() => {}}
         onClose={() => {}}
       />,
     );
@@ -76,6 +78,7 @@ describe('ClueModal timer', () => {
         result={undefined}
         timerSeconds={10}
         onResolve={onResolve}
+        onOverride={() => {}}
         onClose={() => {}}
       />,
     );
@@ -87,5 +90,63 @@ describe('ClueModal timer', () => {
   it('renders no timer when disabled', () => {
     renderModal(0, vi.fn());
     expect(screen.queryByText(/\ds$/)).not.toBeInTheDocument();
+  });
+});
+
+describe('close enough', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function makeResult(overrides: Partial<ClueResult> = {}): ClueResult {
+    return {
+      clue,
+      category: 'HISTORY',
+      guess: 'Sam Clemens',
+      correct: false,
+      similarity: 62,
+      correctResponse: 'Mark Twain',
+      stake: 200,
+      delta: -200,
+      ...overrides,
+    };
+  }
+
+  function renderWith(result: ClueResult, onOverride = vi.fn()) {
+    render(
+      <ClueModal
+        clue={clue}
+        category="HISTORY"
+        headline="HISTORY — $200"
+        stake={200}
+        passCostsStake={false}
+        result={result}
+        onResolve={() => {}}
+        onOverride={onOverride}
+        onClose={() => {}}
+      />,
+    );
+    return onOverride;
+  }
+
+  it('offers the override on a wrong answer', async () => {
+    const onOverride = renderWith(makeResult());
+    await userEvent.click(screen.getByRole('button', { name: /close enough/i }));
+    expect(onOverride).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not offer it on a pass — there was no answer to judge', () => {
+    renderWith(makeResult({ guess: null, delta: 0 }));
+    expect(screen.queryByRole('button', { name: /close enough/i })).not.toBeInTheDocument();
+  });
+
+  it('does not offer it on an answer the matcher already accepted', () => {
+    renderWith(makeResult({ correct: true, delta: 200 }));
+    expect(screen.queryByRole('button', { name: /close enough/i })).not.toBeInTheDocument();
+  });
+
+  it('says an overruled answer was counted, not that the matcher agreed', () => {
+    // Flattering the stats would defeat the point of recording them.
+    renderWith(makeResult({ correct: true, overridden: true, delta: 200 }));
+    expect(screen.getByText(/counted as correct/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^Correct!/)).not.toBeInTheDocument();
   });
 });
