@@ -60,11 +60,25 @@ const finalClue = { id: 99, category: 'WORLD RIVERS', comments: null, clue_text:
 type CheckResponse = { correct: boolean; score: number; correct_response: string };
 
 /** Mock the API: boards by round, the final clue, and a queue of check-answer responses. */
+/**
+ * Wraps a fetch stub so the membership check passes. The route guard calls
+ * /api/me (ADR 0007), which is orthogonal to what these tests are asserting —
+ * without this every protected route would render "accounts unavailable".
+ */
+function asMember(impl: (url: string, init?: RequestInit) => unknown) {
+  return vi.fn((url: string, init?: RequestInit) => {
+    if (String(url).includes('/api/me')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+    }
+    return impl(url, init);
+  });
+}
+
 function mockApi(checks: CheckResponse[], boards = { 1: round1, 2: round2 }) {
   const queue = [...checks];
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) => {
+    asMember((url: string) => {
       const path = String(url);
       let body: unknown;
       if (path.includes('/api/board')) {
@@ -192,7 +206,12 @@ describe('App', () => {
   });
 
   it('shows an error state when the board fails to load', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('connection refused')));
+    // Membership must still resolve, or the guard renders "accounts
+    // unavailable" instead of the board's own error state.
+    vi.stubGlobal(
+      'fetch',
+      asMember(() => Promise.reject(new Error('connection refused'))),
+    );
     renderAt('/play');
     expect(await screen.findByText(/couldn’t load the game/i)).toBeInTheDocument();
   });

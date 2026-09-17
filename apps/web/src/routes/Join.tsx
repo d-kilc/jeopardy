@@ -6,11 +6,12 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { AccountsUnavailableError, accountApi } from '@/api';
+import Pending from '@/components/Pending';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export default function Join() {
-  const { user, signIn, getToken } = useAuth();
+  const { user, signIn, getToken, membership: status, confirmMember } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   // An invite link can carry the code, so the common path is one click.
@@ -18,20 +19,15 @@ export default function Join() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Already a member? Nothing to do here.
   useEffect(() => {
-    // Already a member? Nothing to do here.
-    if (user === undefined || user === null) return;
-    void (async () => {
-      const token = await getToken();
-      if (!token) return;
-      try {
-        await accountApi.me(token);
-        void navigate('/stats', { replace: true });
-      } catch {
-        // Not a member yet — stay and let them redeem.
-      }
-    })();
-  }, [user, getToken, navigate]);
+    if (status === 'member') void navigate('/stats', { replace: true });
+  }, [status, navigate]);
+
+  // Hold the page until we know which of the two branches applies: who they
+  // are, and — once signed in — whether they already have an account. A member
+  // is on their way to /stats, so the form would only ever flash at them.
+  const resolving = user === undefined || status === 'unknown' || status === 'member';
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -44,6 +40,10 @@ export default function Join() {
         return;
       }
       await accountApi.join(token, code.trim());
+      // The server just created the account, so this is the answer, not a
+      // guess. Re-asking would leave a stale 'not-a-member' in place while the
+      // request flew, and the guard would bounce them straight back here.
+      confirmMember();
       void navigate('/stats', { replace: true });
     } catch (caught) {
       setError(
@@ -64,7 +64,12 @@ export default function Join() {
         history across devices.
       </p>
 
-      {user === null ? (
+      {resolving ? (
+        // Neither branch is honest yet. Showing the code form here is what made
+        // a signed-in member see "enter your invite code" for a beat before the
+        // redirect landed — `undefined` is "we have not looked", not "signed in".
+        <Pending className="mt-6 text-muted-foreground">Checking your invite…</Pending>
+      ) : user === null ? (
         <Button className="mt-6" onClick={() => void signIn()}>
           Sign in with Google
         </Button>

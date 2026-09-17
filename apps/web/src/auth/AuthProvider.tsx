@@ -4,10 +4,18 @@
 // expiry, and hand a fresh token to the API client on demand. Components ask
 // for `account`, never for tokens.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 
-import { setTokenProvider } from '@/api';
+import { NotInvitedError, accountApi, setTokenProvider } from '@/api';
 import { authorizeUrl, logoutUrl } from './config';
 import { challengeFor, createState, createVerifier, rememberHandshake } from './pkce';
 import * as tokens from './tokens';
@@ -17,6 +25,14 @@ export interface SignedInUser {
   name: string | null;
 }
 
+/**
+ * Signed in and a member are different states (ADR 0007): anyone with a Google
+ * account can get a token, but only a redeemed invite creates an account.
+ * Conflating them drops an authenticated non-member into an app where every
+ * request 403s, which reads as "the site is broken".
+ */
+export type Membership = 'unknown' | 'member' | 'not-a-member' | 'signed-out' | 'unavailable';
+
 export interface AuthState {
   /** null when signed out; undefined while restoring on first paint. */
   user: SignedInUser | null | undefined;
@@ -25,6 +41,15 @@ export interface AuthState {
   /** A valid ID token, refreshing if needed. null when signed out. */
   getToken: () => Promise<string | null>;
   onSignedIn: (stored: tokens.StoredTokens) => void;
+  /** Checked once per sign-in here, not per navigation. */
+  membership: Membership;
+  /**
+   * Record that the caller is now a member. The join endpoint returning an
+   * account *is* the answer — the server just created the row — so asking
+   * again would only leave a stale "not a member" in place long enough for
+   * the guard to turn them around mid-redirect.
+   */
+  confirmMember: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -37,6 +62,7 @@ function toUser(idToken: string): SignedInUser | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [stored, setStored] = useState<tokens.StoredTokens | null | undefined>(undefined);
+  const [membership, setMembership] = useState<Membership>('unknown');
 
   useEffect(() => {
     setStored(tokens.load());
@@ -88,6 +114,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setTokenProvider(null);
   }, [getToken]);
 
+  // Membership belongs to the *person*, not the token. Keying the check on the
+  // account subject is what keeps an hourly token refresh — which replaces the
+  // token while `sub` stays put — from re-running the check and blanking the
+  // app behind the guard.
+  const subject = useMemo(() => {
+    if (stored === undefined) return undefined;
+    return stored ? (tokens.readClaims(stored.idToken)?.sub ?? null) : null;
+  }, [stored]);
+
+  // Read through a ref so refreshing a token does not re-fire the effect: this
+  // wants the current way to get a token, not a reason to ask again.
+  const getTokenRef = useRef(getToken);
+  useEffect(() => {
+    getTokenRef.current = getToken;
+  }, [getToken]);
+
+  /** The subject the current answer describes, so a different one invalidates it. */
+  const answeredFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (subject === undefined) return;
+    if (subject === null) {
+      answeredFor.current = null;
+      setMembership('signed-out');
+      return;
+    }
+    // Someone else signed in — the previous answer is about the wrong person.
+    if (answeredFor.current !== subject) setMembership('unknown');
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getTokenRef.current();
+        if (!token) {
+          if (!cancelled) setMembership('signed-out');
+          return;
+        }
+        await accountApi.me(token);
+        if (cancelled) return;
+        answeredFor.current = subject;
+        setMembership('member');
+      } catch (error) {
+        if (cancelled) return;
+        answeredFor.current = subject;
+        // 403 is the expected answer for someone who hasn't redeemed an
+        // invite — information, not a failure. Anything else means we could
+        // not tell, which must not read as "you are not welcome".
+        setMembership(error instanceof NotInvitedError ? 'not-a-member' : 'unavailable');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [subject]);
+
+  const confirmMember = useCallback(() => {
+    if (subject === undefined || subject === null) return;
+    answeredFor.current = subject;
+    setMembership('member');
+  }, [subject]);
+
   const value = useMemo<AuthState>(
     () => ({
       user: stored === undefined ? undefined : stored ? toUser(stored.idToken) : null,
@@ -95,8 +182,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       getToken,
       onSignedIn,
+      membership,
+      confirmMember,
     }),
-    [stored, signIn, signOut, getToken, onSignedIn],
+    [stored, signIn, signOut, getToken, onSignedIn, membership, confirmMember],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
