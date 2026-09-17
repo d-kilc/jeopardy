@@ -11,6 +11,12 @@ export interface ClueResult {
   /** Amount that was at stake: the board value, or the wager. */
   stake: number;
   delta: number;
+  /**
+   * The judge called this wrong and the player overruled it ("close enough").
+   * Kept distinct from a plain `correct` so the review can be honest about
+   * which answers the matcher and the player disagreed on.
+   */
+  overridden?: boolean;
 }
 
 export function formatMoney(amount: number): string {

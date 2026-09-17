@@ -184,3 +184,116 @@ describe('round progression and final', () => {
     expect(state.phase).toBe('summary');
   });
 });
+
+describe('close enough', () => {
+  // Answer matching is fuzzy, so the player gets the last word on a judgment
+  // they know is wrong. A wrong answer already cost the stake, so overruling
+  // it is a swing of twice the stake.
+  function wrongAnswerOnScreen(clue: Clue, overrides: Partial<ClueResult> = {}) {
+    let state = gameReducer(loaded(), { type: 'clueSelected', clueId: clue.id });
+    if (state.phase === 'wager') {
+      state = gameReducer(state, { type: 'wagerPlaced', amount: overrides.stake ?? 500 });
+    }
+    const stake = overrides.stake ?? clue.value ?? 0;
+    return gameReducer(state, {
+      type: 'clueResolved',
+      result: makeResult(clue, { correct: false, delta: -stake, stake, ...overrides }),
+    });
+  }
+
+  it('turns a wrong answer into a correct one and swings the score', () => {
+    const clue = makeClue(1, 200);
+    let state = wrongAnswerOnScreen(clue);
+    expect(state.score).toBe(-200);
+
+    state = gameReducer(state, { type: 'answerOverridden', clueId: clue.id });
+
+    expect(state.score).toBe(200);
+    expect(state.results[clue.id].correct).toBe(true);
+    expect(state.results[clue.id].delta).toBe(200);
+  });
+
+  it('marks the result as overridden rather than silently correct', () => {
+    // The review should be able to say the matcher and the player disagreed.
+    const clue = makeClue(1, 200);
+    const state = gameReducer(wrongAnswerOnScreen(clue), {
+      type: 'answerOverridden',
+      clueId: clue.id,
+    });
+    expect(state.results[clue.id].overridden).toBe(true);
+  });
+
+  it('rewrites the review entry, not just the board result', () => {
+    // The review is what the end-of-game summary and the recorded stats read.
+    const clue = makeClue(1, 200);
+    const state = gameReducer(wrongAnswerOnScreen(clue), {
+      type: 'answerOverridden',
+      clueId: clue.id,
+    });
+    expect(state.review).toHaveLength(1);
+    expect(state.review[0].correct).toBe(true);
+    expect(state.review[0].delta).toBe(200);
+  });
+
+  it('settles a Daily Double at the wager, not the board value', () => {
+    const clue = makeClue(2, 400, true);
+    let state = wrongAnswerOnScreen(clue, { stake: 500 });
+    expect(state.score).toBe(-500);
+
+    state = gameReducer(state, { type: 'answerOverridden', clueId: clue.id });
+    expect(state.score).toBe(500);
+  });
+
+  it('cannot be clicked twice to pump the score', () => {
+    const clue = makeClue(1, 200);
+    let state = gameReducer(wrongAnswerOnScreen(clue), {
+      type: 'answerOverridden',
+      clueId: clue.id,
+    });
+    state = gameReducer(state, { type: 'answerOverridden', clueId: clue.id });
+    expect(state.score).toBe(200);
+  });
+
+  it('refuses a pass — there was no answer to judge', () => {
+    const clue = makeClue(1, 200);
+    const state = wrongAnswerOnScreen(clue, { guess: null, delta: 0 });
+    expect(gameReducer(state, { type: 'answerOverridden', clueId: clue.id })).toBe(state);
+  });
+
+  it('refuses a clue that is not the one on screen', () => {
+    // Only the clue in front of you can be argued with.
+    const clue = makeClue(1, 200);
+    const state = wrongAnswerOnScreen(clue);
+    expect(gameReducer(state, { type: 'answerOverridden', clueId: 3 })).toBe(state);
+  });
+
+  it('refuses once the clue has been closed', () => {
+    const clue = makeClue(1, 200);
+    const closed = gameReducer(wrongAnswerOnScreen(clue), { type: 'clueClosed' });
+    expect(gameReducer(closed, { type: 'answerOverridden', clueId: clue.id })).toBe(closed);
+  });
+
+  it('overrules Final Jeopardy! too', () => {
+    let state = loaded();
+    state = play(state, makeClue(1, 200));
+    state = play(state, makeClue(2, 400, true), { stake: 500 });
+    state = play(state, makeClue(3, 200));
+    state = gameReducer(state, { type: 'roundEnded' });
+    state = gameReducer(
+      { ...state, phase: 'loadingFinal' },
+      { type: 'finalLoaded', final: finalClue },
+    );
+    state = gameReducer(state, { type: 'finalWagerPlaced', amount: 300 });
+    const before = state.score;
+    const asClue = { ...makeClue(finalClue.id, 0), round: 3, category: finalClue.category };
+    state = gameReducer(state, {
+      type: 'finalResolved',
+      result: makeResult(asClue, { correct: false, stake: 300, delta: -300 }),
+    });
+    expect(state.score).toBe(before - 300);
+
+    state = gameReducer(state, { type: 'answerOverridden', clueId: finalClue.id });
+    expect(state.score).toBe(before + 300);
+    expect(state.review.at(-1)?.correct).toBe(true);
+  });
+});

@@ -54,6 +54,7 @@ export type GameAction =
   | { type: 'clueSelected'; clueId: number }
   | { type: 'wagerPlaced'; amount: number }
   | { type: 'clueResolved'; result: ClueResult }
+  | { type: 'answerOverridden'; clueId: number }
   | { type: 'clueClosed' }
   | { type: 'roundEnded' }
   | { type: 'finalLoaded'; final: FinalClue }
@@ -128,6 +129,42 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         results: { ...state.results, [action.result.clue.id]: action.result },
         review: [...state.review, action.result],
       };
+
+    /**
+     * "Close enough" — the player overrules a wrong judgment.
+     *
+     * Answer matching is fuzzy and sometimes wrong (a nickname, an alternate
+     * spelling, a transliteration the variant list misses), so the person who
+     * knows what they meant gets the last word. Scoring reverses the loss and
+     * awards the stake instead, which is a swing of twice the stake.
+     */
+    case 'answerOverridden': {
+      if (state.phase !== 'clue' && state.phase !== 'finalClue') return state;
+      const onScreen =
+        state.phase === 'clue'
+          ? state.activeClueId === action.clueId
+          : state.final?.id === action.clueId;
+      if (!onScreen) return state;
+
+      const result = state.results[action.clueId];
+      // Only a judged wrong answer can be overruled: a pass had nothing to
+      // judge, and a correct one has nothing to fix. Re-clicking is a no-op
+      // for the same reason, so the score cannot be pumped.
+      if (!result || result.correct || result.guess === null) return state;
+
+      const overruled: ClueResult = {
+        ...result,
+        correct: true,
+        delta: result.stake,
+        overridden: true,
+      };
+      return {
+        ...state,
+        score: state.score - result.delta + overruled.delta,
+        results: { ...state.results, [action.clueId]: overruled },
+        review: state.review.map((entry) => (entry.clue.id === action.clueId ? overruled : entry)),
+      };
+    }
 
     case 'clueClosed': {
       if (state.phase !== 'clue') return state;
