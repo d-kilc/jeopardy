@@ -45,6 +45,19 @@ the work queue in `docs/BACKLOG.md`; architecture and decision records in
   label, not test-ids; integration tests render through the router via `MemoryRouter`).
   API: pytest via `TestClient` with a tmp SQLite fixture. Pure logic (reducer, matching,
   stats) gets direct unit tests.
+- **Watch a regression test fail before you trust it.** Revert the fix (or neuter the branch
+  it depends on), confirm the new test goes red for the stated reason, then restore. A test
+  that has never failed is a claim, not evidence. Three ways they pass against the very bug
+  they describe, all seen in this repo:
+  - **Seeding the state the code should produce.** Writing `sessionStorage.returnTo` by hand
+    tests "given a destination, return there" — while the bug was that nothing ever wrote
+    one. Drive the flow from the user's entry point.
+  - **Asserting what was already true.** A result built with `correct: true` counts as right
+    in `buildRecord` whether or not the feature exists. Assert on output the change actually
+    produces — run the reducer, then summarize its state.
+  - **Instant mocks closing the window.** A promise that resolves in a microtask hides every
+    bug that lives in the gap between request and response. Where the defect is a stale
+    intermediate state, hang the mock (`new Promise(() => {})`) so the gap is observable.
 - Strict typing everywhere: `tsc` strict and `mypy --strict` are CI gates. Don't weaken
   configs to make an error go away.
 - Formatting is enforced (`prettier --check`, `ruff format --check`) — run `pnpm format`

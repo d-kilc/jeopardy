@@ -8,6 +8,7 @@ import {
   totalClues,
   type GameState,
 } from './reducer';
+import { buildRecord } from './stats';
 import type { ClueResult } from './types';
 
 function makeClue(id: number, value: number, dailyDouble = false): Clue {
@@ -271,6 +272,21 @@ describe('close enough', () => {
     const clue = makeClue(1, 200);
     const closed = gameReducer(wrongAnswerOnScreen(clue), { type: 'clueClosed' });
     expect(gameReducer(closed, { type: 'answerOverridden', clueId: clue.id })).toBe(closed);
+  });
+
+  it('carries into the recorded game, not just the on-screen score', () => {
+    // buildRecord reads `review`, so this fails if the override stops being
+    // written there — which asserting on a hand-built result would not catch.
+    const clue = makeClue(1, 200);
+    const state = gameReducer(wrongAnswerOnScreen(clue), {
+      type: 'answerOverridden',
+      clueId: clue.id,
+    });
+    const record = buildRecord(state.review, state.score);
+    expect(record.right).toBe(1);
+    expect(record.wrong).toBe(0);
+    expect(record.coryat).toBe(200);
+    expect(record.categories.HISTORY).toEqual({ right: 1, total: 1 });
   });
 
   it('overrules Final Jeopardy! too', () => {

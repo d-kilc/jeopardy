@@ -31,20 +31,6 @@ function makeResult(
 }
 
 describe('buildRecord', () => {
-  it('counts an overruled answer as right, in the tally and the Coryat', () => {
-    // "Close enough" exists to fix the matcher, so a stats page that still
-    // showed the answer as wrong would defeat the point of the button.
-    const review: ClueResult[] = [
-      makeResult({ correct: true, overridden: true, value: 400, delta: 400, category: 'OPERA' }),
-      makeResult({ correct: false, value: 200, delta: -200, category: 'OPERA' }),
-    ];
-    const record = buildRecord(review, 200);
-    expect(record.right).toBe(1);
-    expect(record.wrong).toBe(1);
-    expect(record.coryat).toBe(400 - 200);
-    expect(record.categories.OPERA).toEqual({ right: 1, total: 2 });
-  });
-
   it('computes the Coryat score from board values, excluding Final', () => {
     const review: ClueResult[] = [
       makeResult({ correct: true, value: 200, delta: 200 }), // +200
