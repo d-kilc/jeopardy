@@ -29,7 +29,7 @@ jobs:
       - name: Build web bundle
         run: pnpm --filter @jeopardy/web build
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::654691200725:role/jeopardy-github-deploy
           aws-region: us-east-1
