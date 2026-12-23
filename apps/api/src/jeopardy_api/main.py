@@ -39,6 +39,23 @@ async def require_cloudfront(
     return await call_next(request)
 
 
+@app.middleware("http")
+async def never_cache(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Mark every response uncacheable — errors included.
+
+    Each answer depends on the caller's token, and the URL never says whose it
+    is, so a cache keyed on the URL hands one person's answer to another. That
+    is not hypothetical: a cached `/api/me` replayed "not a member" to an
+    account's owner for days (2026-12-23). Registered last so it wraps the
+    CloudFront check above and covers its 403 as well.
+    """
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.include_router(game.router)
 app.include_router(account.router)
 

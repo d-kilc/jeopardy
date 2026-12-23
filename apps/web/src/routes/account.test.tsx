@@ -296,6 +296,45 @@ describe('joining', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/already used/i);
   });
 
+  it('does not ask for an invite code when it could not tell who is a member', async () => {
+    // What production actually served for a 403 from /api/me: CloudFront
+    // swapped it for the app shell — HTML, status 200 — which is not an answer
+    // about membership at all. The page asked for an invite code anyway, so
+    // an outage (and, here, a poisoned cache) looked like a lost account.
+    signedIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new SyntaxError("Unexpected token '<'");
+        },
+      }),
+    );
+    renderAt('/join');
+
+    expect(await screen.findByText(/accounts are unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/invite code/i)).not.toBeInTheDocument();
+  });
+
+  it('never lets the browser answer an API request from its cache', async () => {
+    // Every API answer depends on who is asking, and the URL does not say who.
+    // A cached /api/me replayed "not a member" to the account's real owner for
+    // days, without a single request reaching the server.
+    signedIn();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+    vi.stubGlobal('fetch', fetchMock);
+    renderAt('/stats');
+
+    await screen.findByText(/no games on the books/i);
+    const apiCalls = fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/'));
+    expect(apiCalls.length).toBeGreaterThan(1);
+    for (const [url, init] of apiCalls) {
+      expect(init, `fetch(${String(url)})`).toMatchObject({ cache: 'no-store' });
+    }
+  });
+
   it('prefills a code carried by an invite link', async () => {
     signedIn();
     vi.stubGlobal(

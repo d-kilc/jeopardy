@@ -163,6 +163,13 @@ Robust, current documentation is an explicit priority for this project.
 
 ## Gotchas worth knowing
 
+- **CloudFront custom error responses are distribution-wide** — they rewrite `/api/*`
+  responses too. One (403 → 200 `/index.html`, for SPA routing) turned the API's "not a
+  member" into a cacheable HTML page and locked the owner out for days. SPA routing is a
+  CloudFront Function on the S3 behavior instead; don't add `errorResponses` back.
+- **API responses are never cacheable**: `Cache-Control: no-store` from a middleware in
+  `main.py`, and `cache: 'no-store'` on every fetch in `api.ts`. New fetches go through
+  `api.ts` so they inherit it.
 - `pnpm ci` is a reserved pnpm command — ours is `pnpm check`.
 - The board response includes `daily_double` (accepted MVP tradeoff, hidden once server-side
   sessions exist — see backlog).

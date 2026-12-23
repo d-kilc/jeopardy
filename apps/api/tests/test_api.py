@@ -171,3 +171,27 @@ def test_cloudfront_origin_guard(client: TestClient, monkeypatch: pytest.MonkeyP
     # With the header: allowed.
     ok = client.get("/api/seasons", headers={"x-origin-verify": "sekrit"})
     assert ok.status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/api/health", "/api/me", "/api/no-such-route"])
+def test_no_response_may_be_cached(client: TestClient, path: str) -> None:
+    """Every answer here depends on who is asking, and the URL never says who.
+
+    A cached `/api/me` once replayed "not a member" to an account's owner for
+    days. Errors matter as much as successes — that response was a 403 — so
+    this checks a success, a refusal, and a route that does not exist.
+    """
+    response = client.get(path)
+    assert response.headers.get("cache-control") == "no-store", (
+        f"{path} ({response.status_code}) could be cached"
+    )
+
+
+def test_a_request_refused_for_skipping_cloudfront_is_not_cacheable(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The origin check answers before any route runs; it needs the header too."""
+    monkeypatch.setenv("CLOUDFRONT_SECRET", "expected")
+    response = client.get("/api/board")
+    assert response.status_code == 403
+    assert response.headers.get("cache-control") == "no-store"

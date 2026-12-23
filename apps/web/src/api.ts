@@ -55,6 +55,16 @@ export class AccountsUnavailableError extends Error {}
  */
 let tokenProvider: (() => Promise<string | null>) | null = null;
 
+/**
+ * Every API answer depends on who is asking, and the URL does not say who, so
+ * the browser's HTTP cache must never answer for the server. It did once: a
+ * cached `/api/me` replayed "not a member" to the account's owner for days.
+ * The API sends `Cache-Control: no-store` too; this holds even when something
+ * between the two rewrites the response, and it reads past entries already
+ * poisoned in someone's cache.
+ */
+const NEVER_CACHED: RequestCache = 'no-store';
+
 export function setTokenProvider(provider: (() => Promise<string | null>) | null): void {
   tokenProvider = provider;
 }
@@ -63,6 +73,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = tokenProvider ? await tokenProvider() : null;
   const response = await fetch(path, {
     ...init,
+    cache: NEVER_CACHED,
     headers: token ? { ...init?.headers, Authorization: `Bearer ${token}` } : init?.headers,
   });
   if (!response.ok) {
@@ -135,6 +146,7 @@ export interface RecordGameBody {
 async function authed<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...init,
+    cache: NEVER_CACHED,
     headers: { ...init.headers, Authorization: `Bearer ${token}` },
   });
   if (response.status === 403) throw new NotInvitedError('This account needs an invite');

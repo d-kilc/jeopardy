@@ -188,12 +188,39 @@ export class JeopardyStack extends cdk.Stack {
       autoDeleteObjects: true,
     });
 
+    // SPA routing: a client-side route (/stats, /join) is not an S3 key, so
+    // rewrite extensionless paths to the app shell before S3 is asked.
+    //
+    // This replaces a distribution-level custom error response (403 → 200
+    // /index.html). Custom error responses apply to *every* behavior, so that
+    // mapping also swallowed the API's own 403s: "not a member" reached the
+    // browser as a 200 HTML page with no Cache-Control, which browsers then
+    // cached for days and replayed for /api/me whoever signed in. A function
+    // on the default behavior cannot touch /api/* at all.
+    const spaFallback = new cloudfront.Function(this, 'SpaFallback', {
+      comment: 'Serve the app shell for client-side routes',
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(
+        [
+          'function handler(event) {',
+          '  var request = event.request;',
+          "  var lastSegment = request.uri.substring(request.uri.lastIndexOf('/') + 1);",
+          "  if (lastSegment.indexOf('.') === -1) request.uri = '/index.html';",
+          '  return request;',
+          '}',
+        ].join('\n'),
+      ),
+    });
+
     const distribution = new cloudfront.Distribution(this, 'Distribution', {
       defaultRootObject: 'index.html',
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(webBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+        functionAssociations: [
+          { function: spaFallback, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+        ],
       },
       additionalBehaviors: {
         '/api/*': {
@@ -206,17 +233,8 @@ export class JeopardyStack extends cdk.Stack {
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
         },
       },
-      // SPA routing: missing S3 keys surface as 403 (OAC, no ListBucket) and
-      // fall back to the app shell. Deliberately NOT mapping 404 — the API's
-      // JSON 404s must pass through untouched.
-      errorResponses: [
-        {
-          httpStatus: 403,
-          responseHttpStatus: 200,
-          responsePagePath: '/index.html',
-          ttl: cdk.Duration.minutes(1),
-        },
-      ],
+      // No errorResponses, deliberately: they are distribution-wide and would
+      // rewrite the API's status codes too. See SpaFallback above.
       comment: 'Jeopardy! web + /api proxy',
     });
 

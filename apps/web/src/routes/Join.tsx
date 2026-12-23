@@ -72,6 +72,14 @@ export default function Join() {
         // a signed-in member see "enter your invite code" for a beat before the
         // redirect landed — `undefined` is "we have not looked", not "signed in".
         <Pending className="mt-6 text-muted-foreground">Checking your invite…</Pending>
+      ) : user !== null && status === 'unavailable' ? (
+        // We could not tell whether they are a member. Asking for a code here
+        // turns every outage into "your account is gone" — and invites a
+        // member to burn a second invite on an account they already have.
+        <p className="mt-6 text-muted-foreground" role="status">
+          Accounts are unavailable right now, so we could not check your invite. Please try again
+          shortly.
+        </p>
       ) : user === null ? (
         <Button className="mt-6" onClick={() => void signIn()}>
           Sign in with Google
