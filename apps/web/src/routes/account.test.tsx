@@ -238,6 +238,64 @@ describe('joining', () => {
     expect(screen.queryByLabelText(/invite code/i)).not.toBeInTheDocument();
   });
 
+  it('names the Google account a signed-in non-member is using', async () => {
+    // Membership belongs to a Google identity, and people have more than one.
+    // A member who signs in with the wrong one is, to the API, a stranger — and
+    // a bare code form told them nothing about why. This happened in
+    // production: the account existed, under the owner's other address.
+    signedIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({}) }),
+    );
+    renderAt('/join');
+
+    await screen.findByLabelText(/invite code/i);
+    expect(screen.getByText('player@example.com')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/joined with a different google account/i);
+  });
+
+  it('lets a non-member switch to a different Google account', async () => {
+    signedIn();
+    const assign = vi.fn();
+    vi.stubGlobal('location', {
+      origin: 'http://localhost:5173',
+      pathname: '/join',
+      search: '',
+      assign,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({}) }),
+    );
+    renderAt('/join');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /use a different google account/i }),
+    );
+
+    // Through Cognito's logout, not just a local clear: the hosted UI's own
+    // session would otherwise sign the same identity straight back in.
+    expect(assign).toHaveBeenCalledWith(expect.stringContaining('/logout?'));
+    expect(localStorage.getItem('jeopardy.auth.tokens.v1')).toBeNull();
+  });
+
+  it('points at the wrong-account explanation when a code is refused', async () => {
+    // A member retrying their own, already-redeemed code from the wrong Google
+    // account gets "not valid" — true, and useless without the reason.
+    signedIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({}) }),
+    );
+    renderAt('/join');
+
+    await userEvent.type(await screen.findByLabelText(/invite code/i), 'USED');
+    await userEvent.click(screen.getByRole('button', { name: /redeem invite/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already used/i);
+  });
+
   it('prefills a code carried by an invite link', async () => {
     signedIn();
     vi.stubGlobal(

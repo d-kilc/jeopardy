@@ -79,6 +79,33 @@ make it worth its cost (ADR 0002).
   containers that fail it, and the Route53 check emails on 3 consecutive failures.
 - **Rollback**: redeploy the previous git tag (CD or locally). CloudFormation rolls back
   automatically on failed deploys.
+- **Local AWS access is IAM Identity Center (SSO), not access keys.** Nothing in the app
+  or in CD uses a long-lived key — CD assumes its role over OIDC and App Runner uses its
+  own roles — so the only place credentials are needed is your machine, for the manual
+  steps in this document. Use a named SSO profile and pass it explicitly (or export
+  `AWS_PROFILE`), since a shell default may point at another project:
+
+  ```bash
+  aws sso login --profile jeopardy
+  aws sts get-caller-identity --profile jeopardy
+  ```
+
+- **A member is asked for an invite code**: the API found no `users` row for the token's
+  `sub`. Before suspecting data loss, check _which Google account_ they signed in with —
+  an account belongs to exactly one Google identity, and a second Gmail address is a
+  different person as far as Cognito is concerned. This happened to the owner on
+  2026-12-23. `/join` now names the signed-in account and offers to switch, but to confirm
+  from the outside, compare the pool's users with the table:
+
+  ```bash
+  aws cognito-idp list-users --user-pool-id <UserPoolId> --profile jeopardy \
+    --query 'Users[].{sub:Attributes[?Name==`sub`]|[0].Value,email:Attributes[?Name==`email`]|[0].Value}'
+  # then, against the database: SELECT auth_subject, email FROM users;
+  ```
+
+  A `sub` in the pool with no matching `auth_subject` is someone who never redeemed an
+  invite, not a lost account.
+
 - **CD is locked out of AWS**: if the deploy workflow fails at "Configure AWS credentials
   (OIDC)" with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, the deploy role's
   trust policy no longer matches the `sub` GitHub sends. CD cannot fix this itself — the
