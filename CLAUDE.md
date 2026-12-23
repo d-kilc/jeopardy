@@ -44,7 +44,8 @@ the work queue in `docs/BACKLOG.md`; architecture and decision records in
 - **Every behavior change ships with tests.** Web: Vitest + Testing Library (query by role/
   label, not test-ids; integration tests render through the router via `MemoryRouter`).
   API: pytest via `TestClient` with a tmp SQLite fixture. Pure logic (reducer, matching,
-  stats) gets direct unit tests.
+  stats) gets direct unit tests. Infra: Vitest over the synthesized template
+  (`infra/test/`) — a stack property that something else relies on gets pinned there.
 - **Watch a regression test fail before you trust it.** Revert the fix (or neuter the branch
   it depends on), confirm the new test goes red for the stated reason, then restore. A test
   that has never failed is a claim, not evidence. Three ways they pass against the very bug
@@ -163,6 +164,15 @@ Robust, current documentation is an explicit priority for this project.
 
 ## Gotchas worth knowing
 
+- **CloudFront custom error responses are distribution-wide** — they rewrite `/api/*`
+  responses too. One (403 → 200 `/index.html`, for SPA routing) turned the API's "not a
+  member" into a cacheable HTML page and locked the owner out for days. SPA routing is a
+  CloudFront Function on the S3 behavior instead; don't add `errorResponses` back.
+  `infra/test/distribution.test.ts` pins this, and the deploy workflow smoke-tests the live
+  site for it after every deploy.
+- **API responses are never cacheable**: `Cache-Control: no-store` from a middleware in
+  `main.py`, and `cache: 'no-store'` on every fetch in `api.ts`. New fetches go through
+  `api.ts` so they inherit it.
 - `pnpm ci` is a reserved pnpm command — ours is `pnpm check`.
 - The board response includes `daily_double` (accepted MVP tradeoff, hidden once server-side
   sessions exist — see backlog).

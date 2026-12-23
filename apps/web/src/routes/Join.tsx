@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export default function Join() {
-  const { user, signIn, getToken, membership: status, confirmMember } = useAuth();
+  const { user, signIn, signOut, getToken, membership: status, confirmMember } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   // An invite link can carry the code, so the common path is one click.
@@ -49,7 +49,10 @@ export default function Join() {
       setError(
         caught instanceof AccountsUnavailableError
           ? 'Accounts are not available right now. Please try again later.'
-          : 'That invite code is not valid. Check it and try again.',
+          : // "Already used" is the case worth naming: a member retrying their
+            // own code from another Google account gets a true answer that
+            // explains nothing unless it points at the account.
+            'That invite code is not valid. Check it and try again — or, if you have already used it, you joined with a different Google account.',
       );
     } finally {
       setBusy(false);
@@ -69,12 +72,40 @@ export default function Join() {
         // a signed-in member see "enter your invite code" for a beat before the
         // redirect landed — `undefined` is "we have not looked", not "signed in".
         <Pending className="mt-6 text-muted-foreground">Checking your invite…</Pending>
+      ) : user !== null && status === 'unavailable' ? (
+        // We could not tell whether they are a member. Asking for a code here
+        // turns every outage into "your account is gone" — and invites a
+        // member to burn a second invite on an account they already have.
+        <p className="mt-6 text-muted-foreground" role="status">
+          Accounts are unavailable right now, so we could not check your invite. Please try again
+          shortly.
+        </p>
       ) : user === null ? (
         <Button className="mt-6" onClick={() => void signIn()}>
           Sign in with Google
         </Button>
       ) : (
         <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
+          {/* Membership belongs to a Google identity, and people have several.
+              Without naming the one in use, a member signed in with the wrong
+              account sees a demand for a code they already spent, and no way
+              to tell why. */}
+          <div className="rounded-md border border-border p-3 text-sm" role="note">
+            <p>
+              You are signed in as{' '}
+              <strong className="break-all">{user.email ?? 'an account with no email'}</strong>,
+              which has not joined yet.
+            </p>
+            <p className="mt-2 text-muted-foreground">
+              Already a member? You joined with a different Google account.
+            </p>
+            {/* signOut, not a local clear: it ends the Cognito session too, so
+                the next sign-in goes back to Google instead of silently
+                reusing this identity. */}
+            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={signOut}>
+              Use a different Google account
+            </Button>
+          </div>
           <div className="space-y-2">
             <label className="text-sm font-medium" htmlFor="invite-code">
               Invite code

@@ -137,7 +137,9 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
   no route (`/join` included) renders a decision while the answer is still unknown. That
   unknown window costs a round trip, so it renders through `components/Pending.tsx`, which
   stays silent for 250ms and only then says what it is doing — quick checks pass unremarked,
-  a cold API start reads as working rather than broken.
+  a cold API start reads as working rather than broken. For a signed-in non-member, `/join`
+  names the Google account in use and offers to switch: membership belongs to one Google
+  identity, and a member signed in with another is indistinguishable from a stranger.
   This is convenience, not security — `/api/board` is an HTTP endpoint, and the API is the
   boundary.
 - **Persistence**: settings stay in a versioned localStorage store (`settings.tsx`, behind

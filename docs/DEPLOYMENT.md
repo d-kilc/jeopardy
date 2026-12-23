@@ -26,9 +26,16 @@ CDK from `infra/` — there are no hand-created resources.
   build time (the data layer runs the ingest and stays cached unless ingest code changes).
   A deploy is immutable code + data; there is no database server. This holds until accounts
   (v0.5.0) introduce server-side writes → RDS Postgres.
-- **SPA routing**: missing S3 keys surface as 403 (Origin Access Control, no ListBucket) and
-  CloudFront rewrites 403 → `/index.html` so deep links like `/episodes` work. 404 is
-  deliberately **not** mapped — the API's JSON 404s must pass through untouched.
+- **SPA routing**: a CloudFront Function on the default (S3) behavior rewrites
+  extensionless paths to `/index.html`, so deep links like `/episodes` work. There are
+  deliberately **no custom error responses**: they apply to every behavior, `/api/*`
+  included, so the old "403 → 200 `/index.html`" mapping also replaced the API's own 403s
+  with a cacheable HTML page (see "A member is asked for an invite code" below). The API's
+  status codes must reach the browser untouched.
+- **Nothing under `/api/` is cacheable**: the API sends `Cache-Control: no-store` on every
+  response, the web client fetches with `cache: 'no-store'`, and the `/api/*` behavior uses
+  `CACHING_DISABLED`. Every answer depends on the caller's token and the URL does not say
+  whose it is.
 
 ## Resources (all in `infra/lib/jeopardy-stack.ts`, region us-east-1)
 
@@ -66,7 +73,10 @@ cd infra && pnpm exec cdk deploy    # build+push image, upload web, provision, i
 4. The deploy workflow (`.github/workflows/deploy.yml`) runs on `v*` tags (plus manual
    `workflow_dispatch`): it assumes `jeopardy-github-deploy` via OIDC, builds the web
    bundle, and runs `cdk deploy` — which builds/pushes the image, uploads the web build,
-   and invalidates CloudFront. Deploys are serialized by a concurrency group.
+   and invalidates CloudFront. Deploys are serialized by a concurrency group. Its last
+   step smoke-tests the live site: API status codes and JSON arrive untouched and
+   uncacheable, and client routes still load the app. A red smoke test means production
+   is misbehaving _now_ — the deploy has already happened.
 
 There is a single production environment; staging arrives in v0.5.0 when schema migrations
 make it worth its cost (ADR 0002).
@@ -79,6 +89,43 @@ make it worth its cost (ADR 0002).
   containers that fail it, and the Route53 check emails on 3 consecutive failures.
 - **Rollback**: redeploy the previous git tag (CD or locally). CloudFormation rolls back
   automatically on failed deploys.
+- **Local AWS access is IAM Identity Center (SSO), not access keys.** Nothing in the app
+  or in CD uses a long-lived key — CD assumes its role over OIDC and App Runner uses its
+  own roles — so the only place credentials are needed is your machine, for the manual
+  steps in this document. Use a named SSO profile and pass it explicitly (or export
+  `AWS_PROFILE`), since a shell default may point at another project:
+
+  ```bash
+  aws sso login --profile jeopardy
+  aws sts get-caller-identity --profile jeopardy
+  ```
+
+- **A member is asked for an invite code** (incident, 2026-12-23). Two causes compounded,
+  and both are now closed:
+  1. _The wrong Google account._ An account belongs to exactly one Google identity, and a
+     second Gmail address is a different person as far as Cognito is concerned. Signing in
+     with it got a correct 403 from `/api/me`. `/join` now names the signed-in account and
+     offers to switch.
+  2. _That 403 never arrived as a 403._ A distribution-wide CloudFront error mapping
+     replaced it with `200` + the app shell, which carries no `Cache-Control`; the browser
+     cached it heuristically (about ten days, from the bundle's `Last-Modified`) under the
+     URL `/api/me` and replayed it for every later sign-in, including the right account.
+     No request reached the API, which is the tell: **the account check is missing from the
+     App Runner logs.** The mapping is gone and API responses are uncacheable (see
+     the SPA-routing notes under Topology).
+
+  To check from the outside, compare the pool's users with the table:
+
+  ```bash
+  aws cognito-idp list-users --user-pool-id <UserPoolId> --profile jeopardy \
+    --query 'Users[].{sub:Attributes[?Name==`sub`]|[0].Value,email:Attributes[?Name==`email`]|[0].Value}'
+  # then, against the database: SELECT auth_subject, email FROM users;
+  ```
+
+  A `sub` in the pool with no matching `auth_subject` is someone who never redeemed an
+  invite, not a lost account. To move an account to another Google identity, update its
+  `auth_subject` to that identity's `sub`; games follow the row.
+
 - **CD is locked out of AWS**: if the deploy workflow fails at "Configure AWS credentials
   (OIDC)" with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, the deploy role's
   trust policy no longer matches the `sub` GitHub sends. CD cannot fix this itself — the
