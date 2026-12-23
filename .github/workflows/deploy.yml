@@ -69,3 +69,43 @@ jobs:
               '{client_id:$c, client_secret:$s, authorize_scopes:"openid email profile"}')" \
             > /dev/null
           echo "Cognito Google provider synced from Secrets Manager."
+      # A green deploy is not a working site. This asks production the
+      # questions that were answered wrongly on 2026-12-23, when CloudFront
+      # replaced the API's 403s with a cacheable copy of the app shell: do API
+      # status codes and JSON bodies arrive untouched, and is every one of
+      # them marked uncacheable? Anonymous requests only — no secrets needed.
+      - name: Smoke-test the live site
+        env:
+          SITE: https://d10klp8tisxm5n.cloudfront.net
+        run: |
+          set -euo pipefail
+          failed=0
+          # check <path> <expected status> <expected content-type prefix> [api]
+          check() {
+            local path=$1 want_status=$2 want_type=$3 api=${4:-}
+            local headers status type cache
+            headers=$(curl -sS --max-time 30 --retry 3 --retry-delay 5 -o /dev/null -D - "$SITE$path")
+            status=$(printf '%s' "$headers" | awk 'NR==1 {print $2}')
+            type=$(printf '%s' "$headers" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-type" {print tolower($2)}')
+            cache=$(printf '%s' "$headers" | tr -d '\r' | awk -F': ' 'tolower($1)=="cache-control" {print tolower($2)}')
+            if [ "$status" != "$want_status" ]; then
+              echo "::error::$path answered $status, expected $want_status"; failed=1
+            fi
+            case "$type" in
+              "$want_type"*) ;;
+              *) echo "::error::$path is '$type', expected $want_type — is something rewriting the response?"; failed=1 ;;
+            esac
+            if [ -n "$api" ] && [ "$cache" != "no-store" ]; then
+              echo "::error::$path has Cache-Control '$cache', expected no-store"; failed=1
+            fi
+            echo "$path → $status $type ${cache:+[$cache]}"
+          }
+          check /api/health 200 application/json api
+          # Error statuses are the ones that were rewritten. 401 and 404 are
+          # the two an anonymous caller can provoke.
+          check /api/me 401 application/json api
+          check "/api/no-such-route-$RANDOM" 404 application/json api
+          # And the other half of the trade: client routes still load the app.
+          check /stats 200 text/html
+          check /join 200 text/html
+          exit $failed

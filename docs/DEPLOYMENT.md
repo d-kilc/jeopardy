@@ -73,7 +73,10 @@ cd infra && pnpm exec cdk deploy    # build+push image, upload web, provision, i
 4. The deploy workflow (`.github/workflows/deploy.yml`) runs on `v*` tags (plus manual
    `workflow_dispatch`): it assumes `jeopardy-github-deploy` via OIDC, builds the web
    bundle, and runs `cdk deploy` — which builds/pushes the image, uploads the web build,
-   and invalidates CloudFront. Deploys are serialized by a concurrency group.
+   and invalidates CloudFront. Deploys are serialized by a concurrency group. Its last
+   step smoke-tests the live site: API status codes and JSON arrive untouched and
+   uncacheable, and client routes still load the app. A red smoke test means production
+   is misbehaving _now_ — the deploy has already happened.
 
 There is a single production environment; staging arrives in v0.5.0 when schema migrations
 make it worth its cost (ADR 0002).

@@ -25,6 +25,10 @@ jobs:
       - run: pnpm --filter @jeopardy/web typecheck
       - run: pnpm --filter @jeopardy/web test
       - run: pnpm --filter @jeopardy/web build
+      # The stack is code too: its tests pin the CloudFront behavior that once
+      # turned the API's 403s into a cacheable HTML page.
+      - run: pnpm --filter @jeopardy/infra typecheck
+      - run: pnpm --filter @jeopardy/infra test
       - name: Prettier check
         run: pnpm exec prettier --check .
 

@@ -40,8 +40,13 @@ const OAUTH_LOGOUT_URLS = ['https://d10klp8tisxm5n.cloudfront.net/', 'http://loc
 const GOOGLE_CLIENT_ID =
   '1045546247257-fq9g4iv9hsk55bus6gorg0jhk4fvfs0s.apps.googleusercontent.com';
 
+export interface JeopardyStackProps extends cdk.StackProps {
+  /** The built web bundle. Overridable so tests can synthesize without a build. */
+  readonly webDist?: string;
+}
+
 export class JeopardyStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
+  constructor(scope: Construct, id: string, props?: JeopardyStackProps) {
     super(scope, id, props);
 
     // --- Accounts: identity (Cognito) and the user-data connection string ---
@@ -239,7 +244,7 @@ export class JeopardyStack extends cdk.Stack {
     });
 
     new s3deploy.BucketDeployment(this, 'WebDeployment', {
-      sources: [s3deploy.Source.asset('../apps/web/dist')],
+      sources: [s3deploy.Source.asset(props?.webDist ?? '../apps/web/dist')],
       destinationBucket: webBucket,
       distribution, // invalidates on deploy
       memoryLimit: 512,
