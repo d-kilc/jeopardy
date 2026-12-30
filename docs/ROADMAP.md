@@ -60,9 +60,14 @@ Original goal statement follows.
 Phase 5 React Native app. Phone-first board layout, dialog/keyboard ergonomics, collapsed
 navigation, and a real-device verification pass. (Epic details in the backlog.)
 
-> **Sequencing note (updated 2026-08-31):** accounts shipped in **v0.6.0**, and with them
+> **Sequencing note (updated 2026-12-30):** v0.7.0 went out as a smaller release than planned
+> ("Close enough" and a stricter membership check), and v0.7.1 fixed two sign-in incidents. The
+> plan itself has not changed, only its numbers: **Polish & insight is now v0.8.0** and the AI
+> phases follow as **v0.9.0**.
+>
+> **Earlier note (2026-08-31):** accounts shipped in **v0.6.0**, and with them
 > the app became private and invite-only — there is no anonymous play and no public demo.
-> **Polish & insight now takes v0.7.0** and the AI phases shift back one (**v0.8.0**):
+> Polish & insight moved ahead of the AI phases:
 > a polished small product beats a rough ambitious one, and the operational rows in that
 > milestone protect data that cannot be recreated. Phase numbers below keep their names for
 > continuity; the milestone table in [BACKLOG.md](BACKLOG.md) is the order of execution.
@@ -74,7 +79,7 @@ navigation, and a real-device verification pass. (Epic details in the backlog.)
 > **v0.6.0**, and only then the AI phases. Phase numbers below keep their names for
 > continuity; the milestone table in [BACKLOG.md](BACKLOG.md) is the order of execution.
 
-## 🔜 Polish & insight _(v0.7.0 — next)_
+## 🔜 Polish & insight _(v0.8.0 — next)_
 
 **Goal: the game feels finished, and your history is worth looking at.** Deliberately ahead
 of the AI phases: the product is complete enough to enjoy, and what it lacks is refinement
@@ -99,7 +104,7 @@ Ideas parked but not committed, in the backlog: practice mode drawn from your ow
 streaks, a daily challenge with a leaderboard among invited friends, clue search across the
 full corpus, keyboard-first play, and an accessibility audit.
 
-## 📋 Phase 3 — AI opponents _(v0.8.0)_
+## 📋 Phase 3 — AI opponents _(v0.9.0)_
 
 **Goal: the trivia-night feeling — you can lose.**
 
@@ -148,10 +153,11 @@ Fleshed out into four tracks (detailed rows in the backlog):
 - **Infrastructure & deploy** — ✅ shipped: CDK in TypeScript ([ADR 0002](adr/0002-deployment-architecture.md)),
   web build to S3 + CloudFront, API containerized to App Runner, and a release-tag CD
   workflow on GitHub OIDC ([ADR 0003](adr/0003-oidc-trust-policy-lockout.md) covers the
-  trust-policy lockout hazard). Still open: SQLite → RDS Postgres (all SQL already routed
-  through `db.py` to contain the swap), a staging environment, secrets in
-  SSM/Secrets Manager, and a custom domain — none needed until accounts introduce
-  server-side writes.
+  trust-policy lockout hazard). User data went to managed Postgres outside AWS
+  ([ADR 0006](adr/0006-managed-postgres-off-aws.md)) with its credentials in Secrets Manager;
+  the clue database stays SQLite in the image ([ADR 0004](adr/0004-user-data-storage.md)).
+  Still open: verified database backups, a custom domain, and a staging environment if schema
+  changes become frequent enough to want one.
 - **Accounts** — ✅ shipped: Cognito with Google federated in
   ([ADR 0005](adr/0005-authentication.md)), invite-only registration, and — corrected during
   implementation — **the whole app behind the gate**
@@ -162,8 +168,8 @@ Fleshed out into four tracks (detailed rows in the backlog):
   category strength persisted per account, with an offered (not automatic) import of
   pre-accounts local games and a server-side reset. Data export remains.
 - **Product on top**: leaderboards, daily challenge board (same seeded board for everyone
-  each day — the Phase 2 seed infrastructure makes this nearly free), observability (Sentry,
-  structured logs, health alarms), cost guardrails and budget alerts, automated backups.
+  each day — the Phase 2 seed infrastructure makes this nearly free), and observability (Sentry,
+  structured logs, an alarm on API errors).
 
 ## 📋 Phase 7 — Social play
 

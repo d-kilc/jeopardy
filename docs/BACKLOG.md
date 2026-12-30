@@ -8,17 +8,19 @@ phase up, **P3** = someday. Sizes: S (<half day), M (a day or two), L (several d
 Each milestone maps epics to the release that ships them (release-please cuts the version
 when its release PR is merged). Mark a milestone released with its date and tag.
 
-| Milestone  | Contents                                                                                                  | Status                     |
-| ---------- | --------------------------------------------------------------------------------------------------------- | -------------------------- |
-| **v0.1.0** | Foundation + single-player MVP core loop                                                                  | ✅ released 2026-08-29     |
-| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                                            | ✅ released 2026-08-29     |
-| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play                | ✅ released 2026-08-29     |
-| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track) — live on CloudFront                                   | ✅ released 2026-08-30     |
-| **v0.5.0** | Deployment hardening: cost caps, origin guard, working release→deploy CD chain                            | ✅ released 2026-08-30     |
-| **v0.6.0** | Accounts (invite-only), the private-app gate, durable server-side stats/history                           | 🔜 built, awaiting release |
-| **v0.7.0** | Polish & insight: UI polish, richer stats, per-game score timeline, episode picker, operational hardening | 📋 next up                 |
-| **v0.8.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)                 | 📋 planned                 |
-| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable                             | 📋 planned                 |
+| Milestone  | Contents                                                                                                  | Status                 |
+| ---------- | --------------------------------------------------------------------------------------------------------- | ---------------------- |
+| **v0.1.0** | Foundation + single-player MVP core loop                                                                  | ✅ released 2026-08-29 |
+| **v0.2.0** | Full game flow (rounds, DDs, Final), app shell, ingest cleanup                                            | ✅ released 2026-08-29 |
+| **v0.3.0** | Game feel (era/seeds/timer/stats/sounds), judging quality, mobile web polish, episode play                | ✅ released 2026-08-29 |
+| **v0.4.0** | Deployment: hosted web + API (Phase 6 infra track) — live on CloudFront                                   | ✅ released 2026-08-30 |
+| **v0.5.0** | Deployment hardening: cost caps, origin guard, working release→deploy CD chain                            | ✅ released 2026-08-30 |
+| **v0.6.0** | Accounts (invite-only), the private-app gate, durable server-side stats/history                           | ✅ released 2026-08-31 |
+| **v0.7.0** | "Close enough" overrides; routes gated on membership rather than sign-in                                  | ✅ released 2026-09-17 |
+| **v0.7.1** | Two sign-in incidents: rewritten and cached 403s, and stale database connections                          | ✅ released 2026-12-30 |
+| **v0.8.0** | Polish & insight: UI polish, richer stats, per-game score timeline, episode picker, operational hardening | 📋 next up             |
+| **v0.9.0** | AI: clue read-aloud, then server sessions + opponents (order may split into two releases)                 | 📋 planned             |
+| **v1.0.0** | The full solo product, hosted, with accounts — cut when the above feel stable                             | 📋 planned             |
 
 **Done discipline:** when an item ships, move it into its epic's "✅ Shipped" note (with
 enough detail that the epic reads as a record, not a mystery) and delete its row; update
@@ -72,7 +74,7 @@ Remaining:
 | Pri | Size | Item                     | Notes                                                                                 |
 | --- | ---- | ------------------------ | ------------------------------------------------------------------------------------- |
 | P2  | S    | Exclude replays in stats | Aggregate stats currently count replays; flag and exclude repeat plays of an episode. |
-| P2  | S    | Episode search/jump      | Superseded by the episode-picker rework in the Polish & insight epic (v0.7.0).        |
+| P2  | S    | Episode search/jump      | Superseded by the episode-picker rework in the Polish & insight epic (v0.8.0).        |
 
 ## Epic: Mobile web polish (prioritized)
 
@@ -111,8 +113,10 @@ and the category tallies, which is the point. Remaining:
 ## Epic: Developer experience & CI
 
 Shipped: lefthook pre-commit hooks (prettier + ruff on staged files, auto-installed via
-`pnpm setup`/`prepare`) and Dependabot (weekly grouped npm/uv/actions PRs with conventional
-prefixes). Remaining:
+`pnpm setup`/`prepare`); Dependabot (weekly grouped npm/uv/actions PRs with conventional
+prefixes); tests over the synthesized CDK template; a smoke test of the live site after every
+deploy (API status codes and cache policies arrive as sent, client routes load); and a README
+and architecture guide that each cover their topic once, with diagrams. Remaining:
 
 | Pri | Size | Item                                | Notes                                                                                                 |
 | --- | ---- | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -120,9 +124,10 @@ prefixes). Remaining:
 | P2  | M    | E2E smoke test                      | Playwright: ingest a tiny fixture DB, start both servers, play one clue end-to-end. Runs in CI.       |
 | P2  | S    | Fixture dataset                     | A committed ~200-clue TSV so tests and e2e runs don't download 100 MB; ingest script accepts `--tsv`. |
 | P3  | S    | Dev container / setup doc hardening | Codify Node/uv versions (mise or .tool-versions) for contributor machines.                            |
-| P3  | S    | Bump GitHub Action versions         | checkout/setup-node/setup-uv emit Node 20 deprecation warnings; bump majors when convenient.          |
 
-## Epic: Polish & insight (v0.7.0)
+## Epic: Polish & insight (v0.8.0)
+
+Planned as v0.7.0; that number went to a smaller release (see the milestone table).
 
 The game works and is private; this is the pass that makes it feel finished and makes your
 history worth looking at. Sequenced ahead of the AI phases deliberately — a polished small
@@ -163,7 +168,7 @@ recreated.
 
 ### Ideas worth considering (unscheduled)
 
-Proposed during v0.7.0 planning; none committed. Each is small enough to slot in if it earns
+Proposed while planning this epic; none committed. Each is small enough to slot in if it earns
 its place.
 
 | Pri | Size | Item                | Why it might be worth it                                                                                                                                                                                                                      |
@@ -267,13 +272,26 @@ Remaining:
 | P3  | S    | WAF rate limiting | ~$6+/mo; add only if logs/bills show abuse (see DEPLOYMENT.md cost posture).                                                                                                                                                                            |
 | P2  | S    | Database backups  | [ADR 0006](adr/0006-managed-postgres-off-aws.md) moved user data to managed Postgres off-AWS; confirm the provider's backup/retention settings and document a tested restore. "Rebuild from the dataset" stopped being an answer once accounts existed. |
 
-### Accounts
+### Accounts — ✅ shipped (v0.6.0), follow-ups remain
 
-| Pri | Size | Item                     | Notes / acceptance criteria                                                                                                                                                                                                                                                                 |
-| --- | ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P3  | M    | Auth (impl)              | Per [ADR 0005](adr/0005-authentication.md) (accepted): Cognito user pool with Google federated in, hosted UI, code+PKCE; API validates JWTs against the pool's JWKS; own `users` table keyed by `sub`. Chosen for the Phase 5 mobile app — auth is expensive to change once accounts exist. |
-| P3  | M    | Invite-only registration | Signup requires an invite the owner issues (single-use codes or emailed links, with expiry and a redemption record). Admin view to issue/revoke and see who joined. Open registration is a config flag flipped later, not a rewrite.                                                        |
-| P3  | M    | Profiles & settings sync | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.                                                                                                                                                                                    |
+Shipped: Cognito with Google federated in, hosted UI, authorization code + PKCE; the API
+verifies ID tokens against the pool's keys and keeps its own `users` table keyed by `sub`
+([ADR 0005](adr/0005-authentication.md)). Registration is redeeming a single-use, optionally
+expiring invite, issued, listed and revoked with `scripts/manage_invites.py` rather than an
+admin page. The whole app sits behind membership ([ADR 0007](adr/0007-private-app.md)).
+
+Hardened in **v0.7.0–v0.7.1**, each after something real: the route guard checks membership
+rather than sign-in; `/join` names the Google account in use and offers to switch; API answers
+are never cached or rewritten on the way to the browser; the database pool replaces connections
+the provider closed while idle, which had been failing the first request of nearly every visit;
+a token the API rejects signs you out; and browsers revalidate `index.html`, so a deploy
+reaches people who have been here before. Both incidents are written up in
+[DEPLOYMENT.md](DEPLOYMENT.md#operations). Remaining:
+
+| Pri | Size | Item                          | Notes / acceptance criteria                                                                                                                                                                                                |
+| --- | ---- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P3  | S    | Return to the page you wanted | A signed-out member who opens `/episodes` is sent to `/join` and lands on `/stats` after signing in. The guard passes the original path along in route state; nothing reads it yet. Invite links already survive the trip. |
+| P3  | M    | Profiles & settings sync      | Server-side user record; the versioned local settings store gains a server backend and syncs on sign-in.                                                                                                                   |
 
 ### Durable stats & history — ✅ shipped (v0.6.0)
 
@@ -295,13 +313,12 @@ the existing confirm. Remaining:
 
 ### Product on top
 
-| Pri | Size | Item            | Notes                                                                                                                |
-| --- | ---- | --------------- | -------------------------------------------------------------------------------------------------------------------- |
-| P3  | M    | Daily challenge | Same seeded board for everyone each day (the Phase 2 seed infrastructure makes this nearly free); daily leaderboard. |
-| P3  | M    | Leaderboards    | Global/friends; requires accounts + server history.                                                                  |
-| P3  | M    | Observability   | Sentry, structured logs, health alarms, uptime checks.                                                               |
-| P3  | S    | Cost guardrails | Budget alerts; per-service cost review before each new dependency.                                                   |
-| P3  | S    | Backups         | Automated RDS snapshots + restore runbook.                                                                           |
+| Pri | Size | Item            | Notes                                                                                                                                                                                                     |
+| --- | ---- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P3  | M    | Daily challenge | Same seeded board for everyone each day (the Phase 2 seed infrastructure makes this nearly free); daily leaderboard.                                                                                      |
+| P3  | M    | Leaderboards    | Global/friends; requires accounts + server history.                                                                                                                                                       |
+| P3  | M    | Observability   | Sentry, structured logs, and an alarm on API 5xx responses. An uptime check exists, but it only probes `/api/health`, so it stayed green through a week of failing `/api/me` calls (2026-12-23 to 12-30). |
+| P3  | S    | Cost guardrails | Per-service cost review before each new dependency. (Budget alerts and the instance cap shipped in v0.4.0–v0.5.0.)                                                                                        |
 
 ## Known risks / open questions
 
@@ -311,7 +328,5 @@ the existing confirm. Remaining:
   migrating — it stays read-only SQLite baked into the image. Only user data goes to
   Postgres, so the risk isn't portability of clue SQL; it's that the API becomes stateful
   and rollback stops being "redeploy the previous tag".
-- **Season metadata:** the combined TSV lacks a season column; deriving it (per-season files
-  vs. air-date ranges) needs a data-quality check before the episode picker ships.
 - **Read-aloud + timer interplay:** starting the timer after TTS finishes needs a reliable
   "speech ended" signal; Web Speech's events are flaky in some browsers — verify early.
