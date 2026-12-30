@@ -14,34 +14,28 @@ operating it in production see [DEPLOYMENT.md](DEPLOYMENT.md); for every table a
 ## The system
 
 ```mermaid
-flowchart TB
-    subgraph device["Player's browser"]
-        WEB["React app<br/>game rules and state<br/>settings, sign-in tokens"]
+flowchart LR
+    WEB["<b>Browser</b><br/>React app: game rules,<br/>settings, tokens"]
+
+    subgraph aws["AWS, one CDK stack"]
+        CF["<b>CloudFront</b><br/>the only public<br/>address"]
+        S3["<b>S3</b><br/>web build"]
+        API["<b>App Runner</b><br/>FastAPI: access checks,<br/>boards, judging, history"]
+        SQLITE[("<b>SQLite</b><br/>543,868 clues,<br/>inside the image")]
+        COG["<b>Cognito</b><br/>issues tokens"]
     end
 
-    subgraph aws["AWS (one CDK stack)"]
-        CF["CloudFront<br/>the only public address"]
-        S3["S3<br/>web build"]
-        subgraph runner["App Runner container"]
-            API["FastAPI<br/>access checks, boards,<br/>judging, history"]
-            SQLITE[("SQLite<br/>543,868 clues<br/>read-only")]
-        end
-        COG["Cognito<br/>issues tokens"]
-        SEC["Secrets Manager<br/>database URL,<br/>Google client secret"]
-    end
+    PG[("<b>Postgres</b><br/>accounts, invites,<br/>history")]
+    GOOGLE["<b>Google</b><br/>holds the passwords"]
 
-    GOOGLE["Google<br/>holds the passwords"]
-    PG[("Managed Postgres<br/>accounts, invites, history")]
-
-    WEB -->|"pages and /api/*"| CF
-    CF -->|"everything else"| S3
-    CF -->|"/api/*, never cached"| API
+    WEB --> CF
+    CF -->|"pages"| S3
+    CF -->|"/api/*"| API
     API --- SQLITE
-    API -->|"TLS, pooled"| PG
-    API -.->|"public signing keys"| COG
-    API -.->|"injected at start"| SEC
+    API -->|"TLS"| PG
     WEB -->|"sign in"| COG
     COG -->|"federates to"| GOOGLE
+    API -.->|"signing keys"| COG
 ```
 
 Four ideas explain most of it:
