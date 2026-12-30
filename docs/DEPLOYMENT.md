@@ -1,8 +1,16 @@
 # Deployment
 
-How the app is hosted, how deploys happen, and how to operate it. Decisions behind this
-design: [ADR 0002](adr/0002-deployment-architecture.md). Everything below is provisioned by
-CDK from `infra/` — there are no hand-created resources.
+How the app is hosted, how deploys happen, and how to operate it. How the pieces work
+together is in [ARCHITECTURE.md](ARCHITECTURE.md); the decisions behind the hosting are in
+[ADR 0002](adr/0002-deployment-architecture.md) and
+[ADR 0006](adr/0006-managed-postgres-off-aws.md). Everything on AWS is provisioned by CDK from
+`infra/`. Two things are not, and are set up by hand (see
+[Accounts setup](#accounts-setup-one-time-in-order)): the managed Postgres, and the Google
+OAuth client.
+
+**Jump to:** [Topology](#topology) · [How deploys work](#how-deploys-work) ·
+[Operations and runbook](#operations) · [Accounts setup](#accounts-setup-one-time-in-order) ·
+[Cost & abuse posture](#cost--abuse-posture)
 
 ## Topology
 
@@ -16,7 +24,13 @@ CDK from `infra/` — there are no hand-created resources.
                         │ S3 bucket (web)  │   │ App Runner service   │
                         │ private, OAC     │   │ FastAPI container    │
                         │ Vite build       │   │ + clues.db baked in  │
-                        └──────────────────┘   └─────────────────────┘
+                        └──────────────────┘   └──────────┬──────────┘
+                                                          │ over TLS
+                                              ┌───────────▼───────────┐
+                                              │ Managed Postgres      │
+                                              │ (accounts, history;   │
+                                              │ outside AWS)          │
+                                              └───────────────────────┘
 ```
 
 - **One domain, zero CORS**: CloudFront serves the static web build and proxies `/api/*` to
@@ -24,8 +38,8 @@ CDK from `infra/` — there are no hand-created resources.
   environment-specific configuration at all.
 - **The API image is self-contained**: `apps/api/Dockerfile` bakes the SQLite clue DB in at
   build time (the data layer runs the ingest and stays cached unless ingest code changes).
-  A deploy is immutable code + data; there is no database server. This holds until accounts
-  (v0.5.0) introduce server-side writes → RDS Postgres.
+  For clues, a deploy is immutable code + data. User data is the exception: it lives in
+  Postgres and outlives every deploy, so rolling back the app does not roll back the schema.
 - **SPA routing**: a CloudFront Function on the default (S3) behavior rewrites
   extensionless paths to `/index.html`, so deep links like `/episodes` work. There are
   deliberately **no custom error responses**: they apply to every behavior, `/api/*`
@@ -44,19 +58,23 @@ CDK from `infra/` — there are no hand-created resources.
 
 ## Resources (all in `infra/lib/jeopardy-stack.ts`, region us-east-1)
 
-| Resource                                             | Purpose               | Notes                                                                                                                                                                                                                                                                                                                                                |
-| ---------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DockerImageAsset` (ECR)                             | The API image         | Built during `cdk deploy`; linux/amd64                                                                                                                                                                                                                                                                                                               |
-| App Runner service                                   | Runs the API          | 0.25 vCPU / 0.5 GB; health check `GET /api/health`; auto-deploy off (CD controls rollout)                                                                                                                                                                                                                                                            |
-| S3 bucket                                            | Web build             | Private; BLOCK_ALL public access; OAC-only reads; auto-deleted with the stack                                                                                                                                                                                                                                                                        |
-| CloudFront distribution                              | Entry point           | Default → S3 (cached); `/api/*` → App Runner (uncached, all methods, host header rewritten)                                                                                                                                                                                                                                                          |
-| `BucketDeployment` ×2                                | Ships `apps/web/dist` | Assets first, then `index.html`, each with its own cache policy; invalidates CloudFront                                                                                                                                                                                                                                                              |
-| GitHub OIDC provider + `jeopardy-github-deploy` role | CD auth               | Assumable only by this repo's workflows (the `production` environment, `v*` tags, or `main`); no stored AWS keys. The role's only power is assuming the CDK bootstrap roles. Note: GitHub's OIDC `sub` claim uses the immutable-id format (`repo:owner@id/repo@id:...`) — the trust policy pins those ids (rename-proof) with plain-format fallbacks |
-| Budget (`jeopardy-monthly`)                          | Cost guardrail        | Emails at 80% of $30/month                                                                                                                                                                                                                                                                                                                           |
-| Route53 health check + CloudWatch alarm + SNS        | Uptime guardrail      | Probes `/api/health` through CloudFront every 30s; 3 failures → email                                                                                                                                                                                                                                                                                |
+| Resource                                                                  | Purpose               | Notes                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DockerImageAsset` (ECR)                                                  | The API image         | Built during `cdk deploy`; linux/amd64                                                                                                                                                                                                                                                                                                               |
+| App Runner service                                                        | Runs the API          | 0.25 vCPU / 0.5 GB; health check `GET /api/health`; auto-deploy off (CD controls rollout)                                                                                                                                                                                                                                                            |
+| S3 bucket                                                                 | Web build             | Private; BLOCK_ALL public access; OAC-only reads; auto-deleted with the stack                                                                                                                                                                                                                                                                        |
+| CloudFront distribution                                                   | Entry point           | Default → S3 (cached); `/api/*` → App Runner (uncached, all methods, host header rewritten)                                                                                                                                                                                                                                                          |
+| `BucketDeployment` ×2                                                     | Ships `apps/web/dist` | Assets first, then `index.html`, each with its own cache policy; invalidates CloudFront                                                                                                                                                                                                                                                              |
+| Cognito user pool, hosted UI, web client, Google provider                 | Sign-in               | No self-signup and no passwords of its own; the pool is retained if the stack is deleted                                                                                                                                                                                                                                                             |
+| Secrets Manager: `jeopardy/database-url`, `jeopardy/google-client-secret` | Credentials           | Created with placeholders; real values are set by hand and survive deploys                                                                                                                                                                                                                                                                           |
+| CloudFront Function `SpaFallback`                                         | SPA routing           | Rewrites extensionless paths to `/index.html`; never runs on `/api/*`                                                                                                                                                                                                                                                                                |
+| GitHub OIDC provider + `jeopardy-github-deploy` role                      | CD auth               | Assumable only by this repo's workflows (the `production` environment, `v*` tags, or `main`); no stored AWS keys. The role's only power is assuming the CDK bootstrap roles. Note: GitHub's OIDC `sub` claim uses the immutable-id format (`repo:owner@id/repo@id:...`) — the trust policy pins those ids (rename-proof) with plain-format fallbacks |
+| Budget (`jeopardy-monthly`)                                               | Cost guardrail        | Emails at 80% of $30/month                                                                                                                                                                                                                                                                                                                           |
+| Route53 health check + CloudWatch alarm + SNS                             | Uptime guardrail      | Probes `/api/health` through CloudFront every 30s; 3 failures → email                                                                                                                                                                                                                                                                                |
 
 Stack outputs after every deploy: `WebUrl` (the CloudFront URL — the app), `ApiDirectUrl`
-(App Runner's own URL, for debugging), `DeployRoleArn` (for the CD workflow).
+(App Runner's own URL, for debugging), `DeployRoleArn` (for the CD workflow), the Cognito
+pool, client and hosted-UI values, and the two secret names.
 
 **Current production**: https://d10klp8tisxm5n.cloudfront.net (first deployed 2026-08-29).
 
@@ -84,8 +102,8 @@ cd infra && pnpm exec cdk deploy    # build+push image, upload web, provision, i
    cache policies above. A red smoke test means production
    is misbehaving _now_ — the deploy has already happened.
 
-There is a single production environment; staging arrives in v0.5.0 when schema migrations
-make it worth its cost (ADR 0002).
+There is a single production environment. ADR 0002 expected staging to arrive with schema
+migrations; so far there has been one migration, and CI's real Postgres has been enough.
 
 ## Operations
 
@@ -94,7 +112,8 @@ make it worth its cost (ADR 0002).
 - **Health**: `GET /api/health` returns `{status, clue_count}`; App Runner restarts
   containers that fail it, and the Route53 check emails on 3 consecutive failures.
 - **Rollback**: redeploy the previous git tag (CD or locally). CloudFormation rolls back
-  automatically on failed deploys.
+  automatically on failed deploys. Neither touches Postgres, so if the release you are
+  leaving migrated the schema, check that the older code can run against it first.
 - **Local AWS access is IAM Identity Center (SSO), not access keys.** Nothing in the app
   or in CD uses a long-lived key — CD assumes its role over OIDC and App Runner uses its
   own roles — so the only place credentials are needed is your machine, for the manual
@@ -190,9 +209,9 @@ the resources; you set the values out of band. **The order matters** — Google 
 Cognito's domain to exist before its client can be created.
 
 1. **Deploy the stack.** Creates the Cognito user pool, its hosted-UI domain, the web
-   client, and an empty `jeopardy/database-url` secret. The API keeps serving clues
-   throughout: a `DATABASE_URL` that isn't a Postgres URL reads as "no database"
-   (clue-only mode), which is what the generated placeholder is for.
+   client, and a `jeopardy/database-url` secret holding a generated placeholder. The
+   deploy succeeds and `/api/health` answers, but every other route is a 503 until the
+   steps below are done: a `DATABASE_URL` that isn't a Postgres URL reads as "no database".
 
 2. **Create the database.** A Neon or Supabase project (ADR 0006 — free tier, outside
    AWS deliberately: an App Runner VPC connector would cut the API off from Cognito).
@@ -275,7 +294,8 @@ exposure is bounded regardless:
 
 - **App Runner has no WebSockets** → live multiplayer (Phase 7) moves the same image to
   ECS Fargate + ALB. Planned exit, not a surprise.
-- **SQLite-in-image is read-only** → accounts/durable stats (v0.5.0) bring RDS Postgres,
-  a migration tool, and a staging environment.
+- **The database is a second vendor on a free tier** (ADR 0006): it sleeps when idle, and it
+  is not described by the stack. Its backups have not been verified yet, which is the top
+  operational item in [BACKLOG.md](BACKLOG.md). Moving to RDS later is a connection string.
 - **No custom domain yet** — the CloudFront URL is the app. Adding one later is Route53 +
   ACM + `domainNames` on the distribution, no restructuring.

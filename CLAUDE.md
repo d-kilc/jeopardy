@@ -35,7 +35,7 @@ the work queue in `docs/BACKLOG.md`; architecture and decision records in
 4. **Releases**: release-please maintains a standing release PR; merging it tags the version
    and publishes the GitHub Release. Never edit `CHANGELOG.md` by hand (it's generated and
    Prettier-ignored). The release PR gets no CI (bot-created) — that's expected; merge on
-   sight. Full details: `docs/WORKFLOW.md` and the README's Releases section.
+   sight. Merging it also deploys to production. Full details: `docs/WORKFLOW.md`.
 
 ## Quality gates
 
@@ -85,6 +85,10 @@ Robust, current documentation is an explicit priority for this project.
   stores, or commands, sweep the whole docs set — README (quickstart, scripts, "playable
   today"), ARCHITECTURE (API surface, frontend structure), WORKFLOW, and this file — in the
   shipping PR. Periodically audit for drift even without a trigger; stale docs are bugs.
+- **Each topic has one home; everywhere else links to it.** README: what this is and how to
+  run it. ARCHITECTURE: how it works (its diagrams change with the code). DATA-MODEL: tables.
+  DEPLOYMENT: hosting and the runbook. WORKFLOW: shipping. ROADMAP: direction. BACKLOG: the
+  queue. Two copies of a fact drift apart, which is how most of the stale docs here started.
 - **Release milestones live in BACKLOG.md**: the milestone table maps epics to versions;
   when a release is cut, mark its row released with the date. New epics get assigned to a
   milestone when added.
