@@ -19,7 +19,7 @@ flowchart TB
     GOOGLE["<b>Google</b><br/>holds the passwords"]
 
     subgraph aws["AWS, one CDK stack"]
-        CF["<b>CloudFront</b><br/>the only public address"]
+        CF["<b>CloudFront</b><br/>the front door"]
         COG["<b>Cognito</b><br/>issues tokens"]
         S3["<b>S3</b><br/>web build"]
         API["<b>App Runner</b><br/>FastAPI: access checks,<br/>boards, judging, history"]
