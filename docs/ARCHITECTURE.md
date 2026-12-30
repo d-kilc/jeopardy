@@ -14,28 +14,28 @@ operating it in production see [DEPLOYMENT.md](DEPLOYMENT.md); for every table a
 ## The system
 
 ```mermaid
-flowchart LR
+flowchart TB
     WEB["<b>Browser</b><br/>React app: game rules,<br/>settings, tokens"]
+    GOOGLE["<b>Google</b><br/>holds the passwords"]
 
     subgraph aws["AWS, one CDK stack"]
-        CF["<b>CloudFront</b><br/>the only public<br/>address"]
+        CF["<b>CloudFront</b><br/>the only public address"]
+        COG["<b>Cognito</b><br/>issues tokens"]
         S3["<b>S3</b><br/>web build"]
         API["<b>App Runner</b><br/>FastAPI: access checks,<br/>boards, judging, history"]
         SQLITE[("<b>SQLite</b><br/>543,868 clues,<br/>inside the image")]
-        COG["<b>Cognito</b><br/>issues tokens"]
     end
 
     PG[("<b>Postgres</b><br/>accounts, invites,<br/>history")]
-    GOOGLE["<b>Google</b><br/>holds the passwords"]
 
     WEB --> CF
+    WEB -->|"sign in"| COG
+    GOOGLE -->|"confirms who you are"| COG
     CF -->|"pages"| S3
     CF -->|"/api/*"| API
+    COG -.->|"signing keys"| API
     API --- SQLITE
-    API -->|"TLS"| PG
-    WEB -->|"sign in"| COG
-    COG -->|"federates to"| GOOGLE
-    API -.->|"signing keys"| COG
+    API -->|"over TLS"| PG
 ```
 
 Four ideas explain most of it:
@@ -259,12 +259,11 @@ there, and any change to the rules or the threshold has to keep them all green.
 ## Data
 
 ```mermaid
-flowchart LR
-    TSV["Public dataset<br/>TSV, about 100 MB"] -->|"ingest_data.py<br/>clean, rename, add seasons"| DB[("clues.db")]
-    DB -->|"baked in at image build"| IMG["API image"]
-    IMG -->|"db.py, read-only"| API["API"]
-    MIG["Alembic migrations<br/>run by hand"] --> PG[("Postgres")]
-    API <-->|"userdata.py"| PG
+flowchart TB
+    TSV["Public dataset<br/>one TSV, about 100 MB"] -->|"ingest_data.py: clean,<br/>rename, add seasons"| DB[("clues.db")]
+    DB -->|"baked in when the image is built"| API["API"]
+    API <-->|"userdata.py"| PG[("Postgres")]
+    MIG["Alembic migrations"] -->|"run by hand"| PG
 ```
 
 |                    | Clues                    | User data                                |
@@ -352,15 +351,11 @@ Everything is under `apps/web/src`.
 
 ## Hosting and delivery
 
-```mermaid
-flowchart LR
-    PR["Pull request"] -->|"CI green, squash-merge"| MAIN["main"]
-    MAIN -->|"release-please"| REL["Release PR"]
-    REL -->|"merge = release"| TAG["Tag vX.Y.Z"]
-    TAG --> DEP["Deploy workflow<br/>OIDC, no stored keys"]
-    DEP -->|"cdk deploy"| PROD["Production"]
-    PROD --> SMOKE["Smoke test<br/>on the live site"]
-```
+1. A pull request passes CI and is squash-merged to `main`.
+2. release-please adds it to a standing release PR.
+3. Merging that PR tags the version and starts the deploy workflow, which signs in to AWS over
+   OIDC (there are no stored keys) and runs `cdk deploy`.
+4. The workflow finishes by smoke-testing the live site.
 
 One CDK stack (`infra/lib/jeopardy-stack.ts`) describes everything on AWS. There is no VPC,
 deliberately: attaching App Runner to one would cut the API off from Cognito's signing keys,

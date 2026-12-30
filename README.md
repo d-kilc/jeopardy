@@ -37,12 +37,12 @@ them after cleanup.
 ## How it works
 
 ```mermaid
-flowchart LR
-    B["Browser<br/>React app"] -->|"one domain"| CF["CloudFront"]
+flowchart TB
+    B["Browser<br/>React app"] --> CF["CloudFront<br/>one domain for everything"]
+    B -->|"sign in"| COG["Cognito + Google"]
     CF -->|"pages"| S3["S3<br/>web build"]
     CF -->|"/api/*"| API["App Runner<br/>FastAPI + SQLite clues"]
     API --> PG[("Postgres<br/>accounts, history")]
-    B -->|"sign in"| COG["Cognito + Google"]
 ```
 
 The browser runs the game; the API deals boards, judges answers and stores history. Clues are
