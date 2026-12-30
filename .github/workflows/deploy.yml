@@ -80,9 +80,9 @@ jobs:
         run: |
           set -euo pipefail
           failed=0
-          # check <path> <expected status> <expected content-type prefix> [api]
+          # check <path> <expected status> <expected content-type prefix> <expected cache-control>
           check() {
-            local path=$1 want_status=$2 want_type=$3 api=${4:-}
+            local path=$1 want_status=$2 want_type=$3 want_cache=$4
             local headers status type cache
             headers=$(curl -sS --max-time 30 --retry 3 --retry-delay 5 -o /dev/null -D - "$SITE$path")
             status=$(printf '%s' "$headers" | awk 'NR==1 {print $2}')
@@ -95,17 +95,21 @@ jobs:
               "$want_type"*) ;;
               *) echo "::error::$path is '$type', expected $want_type — is something rewriting the response?"; failed=1 ;;
             esac
-            if [ -n "$api" ] && [ "$cache" != "no-store" ]; then
-              echo "::error::$path has Cache-Control '$cache', expected no-store"; failed=1
+            if [ "$cache" != "$want_cache" ]; then
+              echo "::error::$path has Cache-Control '$cache', expected $want_cache"; failed=1
             fi
             echo "$path → $status $type ${cache:+[$cache]}"
           }
-          check /api/health 200 application/json api
+          check /api/health 200 application/json no-store
           # Error statuses are the ones that were rewritten. 401 and 404 are
           # the two an anonymous caller can provoke.
-          check /api/me 401 application/json api
-          check "/api/no-such-route-$RANDOM" 404 application/json api
-          # And the other half of the trade: client routes still load the app.
-          check /stats 200 text/html
-          check /join 200 text/html
+          check /api/me 401 application/json no-store
+          check "/api/no-such-route-$RANDOM" 404 application/json no-store
+          # And the other half of the trade: client routes still load the app,
+          # and browsers revalidate it, or they keep running the last release.
+          check /stats 200 text/html no-cache
+          check /join 200 text/html no-cache
+          # The bundle the shell names exists, and may be kept forever.
+          bundle=$(curl -sS --max-time 30 "$SITE/" | grep -oE '/assets/index-[^"]+\.js' | head -1)
+          check "$bundle" 200 text/javascript 'public, max-age=31536000, immutable'
           exit $failed

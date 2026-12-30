@@ -1,15 +1,20 @@
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from psycopg import OperationalError
 
 from jeopardy_api import db
+from jeopardy_api.deps import ACCOUNTS_UNAVAILABLE
 from jeopardy_api.routers import account, game
 from jeopardy_api.schemas import HealthResponse
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Jeopardy API", version="0.1.0")
 
@@ -54,6 +59,22 @@ async def never_cache(
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(OperationalError)
+def database_unavailable(_request: Request, error: OperationalError) -> JSONResponse:
+    """The user database could not be reached: 503, the same as unconfigured.
+
+    The web app treats 503 as "could not tell who you are, try again", which is
+    the truth. Left unhandled this is a bare 500, raised outside the middleware
+    above and so also missing its `no-store`. The detail stays in the log;
+    connection errors name the host.
+    """
+    logger.error("User database unavailable", exc_info=error)
+    return JSONResponse(
+        status_code=ACCOUNTS_UNAVAILABLE.status_code,
+        content={"detail": ACCOUNTS_UNAVAILABLE.detail},
+    )
 
 
 app.include_router(game.router)

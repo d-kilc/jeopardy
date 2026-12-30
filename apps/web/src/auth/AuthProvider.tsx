@@ -15,7 +15,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
-import { NotInvitedError, accountApi, setTokenProvider } from '@/api';
+import { NotInvitedError, NotSignedInError, accountApi, setTokenProvider } from '@/api';
 import { authorizeUrl, logoutUrl } from './config';
 import { challengeFor, createState, createVerifier, rememberHandshake } from './pkce';
 import * as tokens from './tokens';
@@ -73,13 +73,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStored(next);
   }, []);
 
-  const signOut = useCallback(() => {
+  /**
+   * The session is over: forget it here, without leaving the page. Dropping
+   * the tokens is what turns `user` null, so the nav and the page change
+   * together — neither can say "signed in" once the other has stopped.
+   */
+  const endSession = useCallback(() => {
     tokens.clear();
     setStored(null);
+  }, []);
+
+  const signOut = useCallback(() => {
+    endSession();
     // Ending the Cognito session too, so "sign out" doesn't leave the hosted
     // UI ready to sign the same person straight back in without a prompt.
     window.location.assign(logoutUrl());
-  }, []);
+  }, [endSession]);
 
   const signIn = useCallback(async () => {
     const verifier = createVerifier();
@@ -104,11 +113,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // The refresh token is gone or revoked — this is a sign-out, not an
       // error to surface. Don't redirect: a background refresh failing should
       // not yank someone out of a game.
-      tokens.clear();
-      setStored(null);
+      endSession();
       return null;
     }
-  }, [stored]);
+  }, [stored, endSession]);
 
   // The API client needs a token for every request now that the app is
   // private (ADR 0007). Registering it here keeps api.ts free of React.
@@ -160,6 +168,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setMembership('member');
       } catch (error) {
         if (cancelled) return;
+        if (error instanceof NotSignedInError) {
+          // The API refused the token itself. It decides, whatever our clock
+          // says about expiry, so this is signed out — keeping dead tokens
+          // would leave "Sign out" in the nav and fail again on every reload.
+          endSession();
+          return;
+        }
         answeredFor.current = subject;
         // 403 is the expected answer for someone who hasn't redeemed an
         // invite — information, not a failure. Anything else means we could
@@ -170,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [subject]);
+  }, [subject, endSession]);
 
   const confirmMember = useCallback(() => {
     if (subject === undefined || subject === null) return;

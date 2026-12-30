@@ -106,3 +106,45 @@ describe('SPA routing', () => {
     },
   );
 });
+
+describe('a deploy reaches browsers that have been here before', () => {
+  interface WebDeployment {
+    Include?: string[];
+    Exclude?: string[];
+    Prune?: boolean;
+    SystemMetadata?: { 'cache-control'?: string };
+    DistributionId?: unknown;
+  }
+
+  function deployments(): Record<'shell' | 'assets', WebDeployment> {
+    const all = Object.values(template.findResources('Custom::CDKBucketDeployment')).map(
+      (resource) => (resource as { Properties: WebDeployment }).Properties,
+    );
+    const shell = all.filter((d) => d.Include?.includes('index.html'));
+    const assets = all.filter((d) => !d.Include?.includes('index.html'));
+    expect([shell.length, assets.length]).toEqual([1, 1]);
+    return { shell: shell[0]!, assets: assets[0]! };
+  }
+
+  it('makes browsers revalidate the app shell', () => {
+    // With no Cache-Control a browser guesses a lifetime from Last-Modified,
+    // about a tenth of the file's age. A shell deployed in September could
+    // still pass for fresh days after December's fix shipped, loading the old
+    // bundle, and invalidating CloudFront cannot reach that copy.
+    expect(deployments().shell.SystemMetadata?.['cache-control']).toBe('no-cache');
+  });
+
+  it('lets them keep the content-hashed assets forever', () => {
+    const { assets } = deployments();
+    expect(assets.SystemMetadata?.['cache-control']).toBe('public, max-age=31536000, immutable');
+    // ...and only those: an immutable index.html could never be replaced.
+    expect(assets.Exclude).toEqual(['index.html']);
+  });
+
+  it('uploads the shell without deleting the assets it names', () => {
+    const { shell } = deployments();
+    expect(shell.Exclude).toEqual(['*']);
+    expect(shell.Prune).toBe(false);
+    expect(shell.DistributionId).toBeDefined();
+  });
+});

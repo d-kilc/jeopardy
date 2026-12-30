@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from psycopg import Connection
+from psycopg import Connection, OperationalError
 
 from jeopardy_api import auth, userdata
 
@@ -271,3 +271,49 @@ def test_accounts_report_unavailable_when_unconfigured(
     monkeypatch.delenv("COGNITO_USER_POOL_ID")
     assert api.get("/api/me", headers=bearer()).status_code == 503
     assert api.get("/api/health").status_code == 200
+
+
+# --- when the database lets go ---------------------------------------------
+
+
+def test_a_connection_dropped_while_idle_does_not_fail_the_next_request(
+    api: TestClient, conn: Connection[dict[str, Any]]
+) -> None:
+    """Coming back after a while is the normal way to use this app.
+
+    The managed Postgres closes connections that sit idle, and the pool cannot
+    know until it tries one. Unchecked, that try was the first `/api/me` of
+    every visit: it answered 500, and the member was told to enter an invite
+    code or that accounts were down (production, 2026-12-23 to 12-30).
+    """
+    invited(conn)
+    join(api)
+
+    # What the provider does, minus the wait: end every session but ours.
+    dropped = conn.execute(
+        """SELECT pg_terminate_backend(pid, 5000) AS ended FROM pg_stat_activity
+           WHERE datname = current_database() AND pid <> pg_backend_pid()"""
+    ).fetchall()
+    assert [row["ended"] for row in dropped], "no pooled connection was idle; nothing was tested"
+
+    assert api.get("/api/me", headers=bearer()).status_code == 200
+
+
+def test_an_unreachable_database_is_unavailable_not_a_crash(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """503 is the status the web app reads as "could not tell, try again".
+
+    An unhandled error is a bare 500 instead — and it skips the middleware, so
+    it would also be the one API response without `Cache-Control: no-store`.
+    """
+
+    def unreachable() -> None:
+        raise OperationalError("connection refused: host=db.internal")
+
+    monkeypatch.setattr(userdata, "connection", unreachable)
+    response = api.get("/api/me", headers=bearer())
+
+    assert response.status_code == 503
+    assert response.headers.get("cache-control") == "no-store"
+    assert "db.internal" not in response.text
