@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1](https://github.com/d-kilc/jeopardy/compare/v0.7.0...v0.7.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* keep members signed in when they come back after a while ([#72](https://github.com/d-kilc/jeopardy/issues/72)) ([b8a4dc1](https://github.com/d-kilc/jeopardy/commit/b8a4dc152d55801ff2731b4d0e051a6792dce69c))
+* stop CloudFront replacing API 403s with a cacheable app shell ([#70](https://github.com/d-kilc/jeopardy/issues/70)) ([bc96c41](https://github.com/d-kilc/jeopardy/commit/bc96c415f4baab9829c8c85ce3978ef0a8fa4ca9))
+
 ## [0.7.0](https://github.com/d-kilc/jeopardy/compare/v0.6.0...v0.7.0) (2026-09-17)
 
 
