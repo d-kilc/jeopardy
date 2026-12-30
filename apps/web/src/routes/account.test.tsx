@@ -348,6 +348,70 @@ describe('joining', () => {
   });
 });
 
+describe('coming back after a while', () => {
+  // The nav says who you are and the page says what to do about it. When they
+  // disagree — "Sign out" above a demand for an invite code — neither can be
+  // believed. These cover the ways a returning visitor's session can be over.
+
+  function expectSignedOut() {
+    expect(screen.getByRole('link', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /sign out/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/invite code/i)).not.toBeInTheDocument();
+    expect(localStorage.getItem('jeopardy.auth.tokens.v1')).toBeNull();
+  }
+
+  it.each(['/', '/join'])('asks for a sign-in at %s when the session has expired', async (path) => {
+    // Cognito's refresh token lasts 30 days; after that the refresh is refused.
+    localStorage.setItem(
+      'jeopardy.auth.tokens.v1',
+      JSON.stringify({ idToken: fakeIdToken(), refreshToken: 'r', expiresAt: Date.now() - 1_000 }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({}) }),
+    );
+    renderAt(path);
+
+    expect(await screen.findByRole('button', { name: /sign in with google/i })).toBeInTheDocument();
+    expectSignedOut();
+  });
+
+  it.each(['/', '/join'])(
+    'asks for a sign-in at %s when the API rejects the token',
+    async (path) => {
+      // Unexpired by our clock and refused by the server: the server wins. This
+      // used to read as an outage, with "Sign out" still in the nav and dead
+      // tokens kept, so reloading could never get past it.
+      signedIn();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }),
+      );
+      renderAt(path);
+
+      expect(
+        await screen.findByRole('button', { name: /sign in with google/i }),
+      ).toBeInTheDocument();
+      expectSignedOut();
+    },
+  );
+
+  it('keeps the session through an outage, and does not mistake it for a lost invite', async () => {
+    // A 5xx says nothing about who they are. The dropped database connection
+    // behind this bug answered exactly this on the first request of a visit.
+    signedIn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }),
+    );
+    renderAt('/join');
+
+    expect(await screen.findByText(/accounts are unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/invite code/i)).not.toBeInTheDocument();
+    expect(localStorage.getItem('jeopardy.auth.tokens.v1')).not.toBeNull();
+  });
+});
+
 describe('the private-app gate', () => {
   // The app is invite-only (ADR 0007): invite-gated registration would be
   // pointless if the game were playable without signing in. This is

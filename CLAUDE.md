@@ -173,6 +173,12 @@ Robust, current documentation is an explicit priority for this project.
 - **API responses are never cacheable**: `Cache-Control: no-store` from a middleware in
   `main.py`, and `cache: 'no-store'` on every fetch in `api.ts`. New fetches go through
   `api.ts` so they inherit it.
+- **Pooled Postgres connections go stale.** The managed database closes idle ones, and an
+  unchecked pool made the first request of nearly every visit a 500. Keep `check=` on the
+  pool in `userdata.py`, and get connections only through `userdata.connection()`.
+- **`index.html` must stay `no-cache`** (and only the hashed assets `immutable`). Without a
+  policy, browsers keep running the previous release for days after a deploy. When a fixed
+  bug "comes back", check which bundle the browser is running before reopening it.
 - `pnpm ci` is a reserved pnpm command — ours is `pnpm check`.
 - The board response includes `daily_double` (accepted MVP tradeoff, hidden once server-side
   sessions exist — see backlog).

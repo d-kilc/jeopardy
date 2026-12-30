@@ -243,12 +243,41 @@ export class JeopardyStack extends cdk.Stack {
       comment: 'Jeopardy! web + /api proxy',
     });
 
-    new s3deploy.BucketDeployment(this, 'WebDeployment', {
-      sources: [s3deploy.Source.asset(props?.webDist ?? '../apps/web/dist')],
+    // Two deployments because the app shell and the assets need opposite cache
+    // policies. With no policy at all a browser guesses one, and a shell it
+    // cached before a deploy keeps loading the previous bundle for days.
+    // Invalidating CloudFront does nothing about a copy already on a device.
+    const webSource = s3deploy.Source.asset(props?.webDist ?? '../apps/web/dist');
+
+    // Vite content-hashes these filenames, so a changed file is a different
+    // URL and the old one can never go stale.
+    const webAssets = new s3deploy.BucketDeployment(this, 'WebAssets', {
+      sources: [webSource],
       destinationBucket: webBucket,
+      exclude: ['index.html'],
+      cacheControl: [
+        s3deploy.CacheControl.setPublic(),
+        s3deploy.CacheControl.maxAge(cdk.Duration.days(365)),
+        s3deploy.CacheControl.immutable(),
+      ],
+      memoryLimit: 512,
+    });
+
+    // index.html names the current hashes, so it has to be revalidated every
+    // time. `no-cache` still allows a cached copy; it costs one conditional
+    // request to confirm it.
+    const webShell = new s3deploy.BucketDeployment(this, 'WebShell', {
+      sources: [webSource],
+      destinationBucket: webBucket,
+      exclude: ['*'],
+      include: ['index.html'],
+      cacheControl: [s3deploy.CacheControl.noCache()],
+      prune: false, // or it would delete the assets uploaded above
       distribution, // invalidates on deploy
       memoryLimit: 512,
     });
+    // The new shell must never be live before the files it points at.
+    webShell.node.addDependency(webAssets);
 
     // --- CD: GitHub Actions deploys via OIDC (no stored keys) ---
     const githubOidc = new iam.OpenIdConnectProvider(this, 'GitHubOidc', {

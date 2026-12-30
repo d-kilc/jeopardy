@@ -35,6 +35,10 @@ and cannot be recreated. `db.py` owns clue SQL, `userdata.py` owns accounts, inv
 history — no ORM in either, so schema changes are hand-written Alembic migrations in
 `apps/api/migrations/`.
 
+The managed Postgres closes connections that sit idle, so the pool checks each one before
+handing it out (`check=` in `userdata.pool`) and replaces it if it is dead. If the database
+cannot be reached at all, `main.py` turns the error into a 503.
+
 `DATABASE_URL` configures it; unset means clue-only, so local clue work and the health check
 never need Postgres. `docker compose up -d db` provides a disposable local instance. The
 `games`/`game_categories` tables mirror the web client's `GameRecord` so importing local
@@ -133,7 +137,8 @@ an accepted single-player tradeoff, hidden once server-side sessions exist (Phas
   membership state `AuthProvider` resolves per account — the check is keyed on the token's
   `sub`, so a token refresh (which swaps the token but not the person) does not re-run it and
   blank the page. It distinguishes signed-out from signed-in-but-uninvited from "we could not
-  tell": a 503 shows an unavailable notice rather than blaming the visitor for an outage, and
+  tell": a 5xx shows an unavailable notice rather than blaming the visitor for an outage, a
+  401 means the API refused the token and ends the session on the spot, and
   no route (`/join` included) renders a decision while the answer is still unknown. That
   unknown window costs a round trip, so it renders through `components/Pending.tsx`, which
   stays silent for 250ms and only then says what it is doing — quick checks pass unremarked,

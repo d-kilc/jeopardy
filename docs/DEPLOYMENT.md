@@ -32,6 +32,11 @@ CDK from `infra/` — there are no hand-created resources.
   included, so the old "403 → 200 `/index.html`" mapping also replaced the API's own 403s
   with a cacheable HTML page (see "A member is asked for an invite code" below). The API's
   status codes must reach the browser untouched.
+- **The web build has two cache policies**: hashed files under `/assets/` are
+  `max-age=31536000, immutable`, and `index.html` is `no-cache`, meaning browsers may keep
+  it but must check it is current before using it. `index.html` names the current asset
+  hashes, so a browser that trusts an old copy keeps running the previous release, and
+  invalidating CloudFront cannot reach a copy already on someone's device.
 - **Nothing under `/api/` is cacheable**: the API sends `Cache-Control: no-store` on every
   response, the web client fetches with `cache: 'no-store'`, and the `/api/*` behavior uses
   `CACHING_DISABLED`. Every answer depends on the caller's token and the URL does not say
@@ -45,7 +50,7 @@ CDK from `infra/` — there are no hand-created resources.
 | App Runner service                                   | Runs the API          | 0.25 vCPU / 0.5 GB; health check `GET /api/health`; auto-deploy off (CD controls rollout)                                                                                                                                                                                                                                                            |
 | S3 bucket                                            | Web build             | Private; BLOCK_ALL public access; OAC-only reads; auto-deleted with the stack                                                                                                                                                                                                                                                                        |
 | CloudFront distribution                              | Entry point           | Default → S3 (cached); `/api/*` → App Runner (uncached, all methods, host header rewritten)                                                                                                                                                                                                                                                          |
-| `BucketDeployment`                                   | Ships `apps/web/dist` | Runs inside `cdk deploy`; invalidates CloudFront                                                                                                                                                                                                                                                                                                     |
+| `BucketDeployment` ×2                                | Ships `apps/web/dist` | Assets first, then `index.html`, each with its own cache policy; invalidates CloudFront                                                                                                                                                                                                                                                              |
 | GitHub OIDC provider + `jeopardy-github-deploy` role | CD auth               | Assumable only by this repo's workflows (the `production` environment, `v*` tags, or `main`); no stored AWS keys. The role's only power is assuming the CDK bootstrap roles. Note: GitHub's OIDC `sub` claim uses the immutable-id format (`repo:owner@id/repo@id:...`) — the trust policy pins those ids (rename-proof) with plain-format fallbacks |
 | Budget (`jeopardy-monthly`)                          | Cost guardrail        | Emails at 80% of $30/month                                                                                                                                                                                                                                                                                                                           |
 | Route53 health check + CloudWatch alarm + SNS        | Uptime guardrail      | Probes `/api/health` through CloudFront every 30s; 3 failures → email                                                                                                                                                                                                                                                                                |
@@ -75,7 +80,8 @@ cd infra && pnpm exec cdk deploy    # build+push image, upload web, provision, i
    bundle, and runs `cdk deploy` — which builds/pushes the image, uploads the web build,
    and invalidates CloudFront. Deploys are serialized by a concurrency group. Its last
    step smoke-tests the live site: API status codes and JSON arrive untouched and
-   uncacheable, and client routes still load the app. A red smoke test means production
+   uncacheable, client routes still load the app, and the shell and its bundle carry the
+   cache policies above. A red smoke test means production
    is misbehaving _now_ — the deploy has already happened.
 
 There is a single production environment; staging arrives in v0.5.0 when schema migrations
@@ -125,6 +131,26 @@ make it worth its cost (ADR 0002).
   A `sub` in the pool with no matching `auth_subject` is someone who never redeemed an
   invite, not a lost account. To move an account to another Google identity, update its
   `auth_subject` to that identity's `sub`; games follow the row.
+
+- **The first request after a quiet spell fails** (incident, 2026-12-23 to 12-30). Coming
+  back to the app showed "Sign out" in the nav above a demand for an invite code, and
+  signing out and in again cleared it. The member had been signed in all along:
+  1. _The managed Postgres closes idle connections._ The API's pool kept one open and
+     handed it out unchecked, so the first `/api/me` of a visit answered 500. Signing in
+     again worked only because the failure had made the pool replace the connection. The
+     pool now tests a connection before each use, and a database it cannot reach is a 503.
+  2. _The browser was almost certainly running an old release_ (inferred, not observed: the
+     release live at the time could not draw the invite form for a 500, the one before it
+     could). `index.html` had no `Cache-Control`, so a copy cached before a deploy stayed
+     "fresh" for days. It is `no-cache` now.
+
+  The tell is in the App Runner application logs: a `GET /api/me` 500 followed seconds later
+  by a 200, with `SSL connection has been closed unexpectedly` in between. If a browser
+  seems to be running old code, check what the shell tells it first:
+
+  ```bash
+  curl -sI https://d10klp8tisxm5n.cloudfront.net/ | grep -i cache-control   # no-cache
+  ```
 
 - **CD is locked out of AWS**: if the deploy workflow fails at "Configure AWS credentials
   (OIDC)" with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, the deploy role's

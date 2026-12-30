@@ -149,6 +149,7 @@ async function authed<T>(path: string, token: string, init: RequestInit = {}): P
     cache: NEVER_CACHED,
     headers: { ...init.headers, Authorization: `Bearer ${token}` },
   });
+  if (response.status === 401) throw new NotSignedInError('Sign-in required');
   if (response.status === 403) throw new NotInvitedError('This account needs an invite');
   if (response.status === 503) throw new AccountsUnavailableError('Accounts are unavailable');
   if (!response.ok) throw new Error(`Request failed (${response.status})`);

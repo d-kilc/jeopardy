@@ -32,6 +32,11 @@ _pool: ConnectionPool[Connection[dict[str, Any]]] | None = None
 
 _URL_SCHEMES = ("postgresql://", "postgres://")
 
+# How long a request may wait for a usable connection. Long enough for a managed
+# database to wake from idle, and short enough that our own 503 is what the
+# browser sees: CloudFront gives up on the origin at 30s with an HTML error page.
+_CONNECT_TIMEOUT_SECONDS = 10.0
+
 
 def database_url() -> str | None:
     """The configured connection string, or None for clue-only mode.
@@ -56,6 +61,12 @@ def pool() -> ConnectionPool[Connection[dict[str, Any]]]:
 
     App Runner runs one container per instance, so a small pool is plenty; it
     is created lazily so importing this module never requires a database.
+
+    `check` tests each connection before handing it out, and replaces a dead
+    one. The managed Postgres closes sessions that sit idle, and the pool only
+    finds out by using one, so without this the first request after a quiet
+    spell fails. For this app that is the first request of nearly every visit.
+    It costs one round trip per checkout.
     """
     global _pool
     if _pool is None:
@@ -67,6 +78,8 @@ def pool() -> ConnectionPool[Connection[dict[str, Any]]]:
             min_size=1,
             max_size=4,
             kwargs={"row_factory": dict_row},
+            check=ConnectionPool.check_connection,
+            timeout=_CONNECT_TIMEOUT_SECONDS,
             open=True,
         )
     return _pool
